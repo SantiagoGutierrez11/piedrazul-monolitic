@@ -1,48 +1,10 @@
-"""Pruebas de la generación de franjas (Factory Method) y de los endpoints de disponibilidad."""
-from dataclasses import dataclass
+"""Pruebas de componente: endpoints de disponibilidad del módulo de profesionales (BD en memoria)."""
 from datetime import date, datetime, time
-
 import pytest
-
 from app.modules.appointment.domain.entities import AppointmentStatus
-from app.modules.medical_staff.domain.factory.availability_generator import (
-    StandardAvailabilityGenerator,
-    StandardGeneratorFactory,
-)
 from tests.scheduling_helpers import CARLOS_ID, CHIRO, GENERAL, PHYSIO, book, create_clinic
 
 EIGHT_SLOTS = ["08:00", "08:30", "09:00", "09:30", "10:00", "10:30", "11:00", "11:30"]
-
-
-@dataclass
-class Hours:
-    start_time: time
-    end_time: time
-    interval_minutes: int
-
-
-# ---------------------------------------------------------------- Generador
-
-
-def test_factory_creates_the_standard_generator():
-    assert isinstance(StandardGeneratorFactory().get_generator(), StandardAvailabilityGenerator)
-
-
-def test_only_slots_that_fit_in_the_shift_are_generated():
-    slots = StandardAvailabilityGenerator().generate(Hours(time(8, 0), time(10, 0), 45), set())
-
-    assert [slot.time for slot in slots] == [time(8, 0), time(8, 45)]
-
-
-def test_occupied_slots_are_flagged_and_past_ones_dropped():
-    slots = StandardAvailabilityGenerator().generate(
-        Hours(time(8, 0), time(10, 0), 30), occupied={time(9, 30)}, not_before=time(8, 40)
-    )
-
-    assert [(slot.time, slot.available) for slot in slots] == [(time(9, 0), True), (time(9, 30), False)]
-
-
-# ---------------------------------------------------------------- Endpoints
 
 
 @pytest.fixture()

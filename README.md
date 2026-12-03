@@ -137,20 +137,25 @@ Keycloak. Para correr el backend fuera de Docker, levanta solo Keycloak con
 
 ### Tests
 
+Las pruebas del backend siguen la pirámide de pruebas y están ordenadas por nivel en
+`backend/tests/`: `unit/`, `component/`, `integration/` y `e2e/` (con `system/` y
+`acceptance/`). Cada nivel se ejecuta con el servicio `tests` de Docker Compose:
+
 ```bash
-cd backend
-pytest
+# Unitarias y de componente: rápidas, sin Docker ni Keycloak (BD en memoria y tokens de prueba)
+docker compose run --rm tests tests/unit tests/component
+
+# Integración: PostgreSQL real, en la base aparte piedrazul_test
+docker compose up -d db
+docker compose run --rm -e DATABASE_URL=postgresql+psycopg2://postgres:postgres@db:5432/piedrazul_test tests tests/integration
+
+# Sistema y aceptación: el stack completo (Keycloak y PostgreSQL reales)
+docker compose up -d && docker compose exec backend python -m app.seed
+docker compose run --rm tests tests/e2e
 ```
 
-Cubren las reglas del validador de conflictos, la configuración del sistema
-(`tests/modules/configuration/`), el listado de citas (`tests/modules/appointment/`), la
-validación de tokens y los permisos por rol (`tests/core/`), el adaptador de Keycloak y el
-inicio de sesión (`tests/modules/identity/`), el registro de pacientes
-(`tests/modules/patient/`), la cadena de validación y el agendamiento autónomo
-(`tests/modules/appointment/`), la disponibilidad (`tests/modules/medical_staff/`) y los
-festivos (`tests/shared/`). No necesitan Keycloak: usan tokens firmados con una llave de
-prueba y un proveedor de identidad en memoria. Las del agendamiento fijan la fecha en el
-lunes 9 de marzo de 2026 para que festivos y fines de semana sean predecibles.
+El detalle de cada nivel, cuántas pruebas tiene y qué cubre está en
+[docs/pruebas/piramide-de-pruebas.md](docs/pruebas/piramide-de-pruebas.md).
 
 ### Agendamiento autónomo
 
