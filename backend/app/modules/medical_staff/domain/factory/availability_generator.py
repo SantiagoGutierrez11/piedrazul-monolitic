@@ -55,8 +55,8 @@ class StandardAvailabilityGenerator(AvailabilityGenerator):
             current += step
         return slots
 
-
-class AvailabilityGeneratorFactory(ABC):
+"""Nos permite genera las franjas de horarios disponible de piedra azul """
+class AvailabilityGeneratorFactory(ABC): 
     @abstractmethod
     def create_generator(self) -> AvailabilityGenerator:
         """Factory Method: cada fábrica concreta decide qué generador crear."""
