@@ -50,5 +50,20 @@ services:
     depends_on:
       - backend
 
+  # Pruebas automáticas (pirámide de pruebas). No arranca con `docker compose up`: se invoca con
+  # `docker compose run --rm tests <carpeta>`; ver docs/pruebas/piramide-de-pruebas.md.
+  tests:
+    profiles: ["test"]
+    build: ./backend
+    working_dir: /app
+    entrypoint: ["python", "-m", "pytest", "-p", "no:cacheprovider"]
+    volumes:
+      - ./backend:/app
+    environment:
+      # Direcciones del stack real para las pruebas e2e (red interna de Docker).
+      E2E_API_URL: http://backend:8000/api/v1
+      E2E_KEYCLOAK_URL: http://keycloak:8080
+      E2E_FRONTEND_URL: http://frontend
+
 volumes:
   piedrazul_db:

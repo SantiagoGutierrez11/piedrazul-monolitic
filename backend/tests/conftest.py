@@ -3,11 +3,11 @@ from datetime import datetime
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from app.core.database import Base, get_db
+from app.core.database import MODULE_SCHEMAS, SUPPORTS_SCHEMAS, Base, get_db
 from app.core.security import CurrentUser, Role, get_current_user, get_token_verifier
 from app.main import app
 from app.modules.identity.infrastructure.keycloak_provider import get_identity_provider
@@ -24,6 +24,18 @@ def _user(*roles: Role, user_id: str = "usuario-pruebas") -> CurrentUser:
     )
 
 
+# Cada prueba recibe como marcador el nivel de la pirámide al que pertenece su carpeta, para poder
+# ejecutar solo uno: `pytest -m unit`, `pytest -m "unit or component"`, `pytest -m acceptance`.
+_PYRAMID_LEVELS = ("unit", "component", "integration", "system", "acceptance")
+
+
+def pytest_collection_modifyitems(items):
+    for item in items:
+        for level in _PYRAMID_LEVELS:
+            if level in item.path.parts:
+                item.add_marker(getattr(pytest.mark, level))
+
+
 @pytest.fixture()
 def db_session():
     engine = create_engine(
@@ -31,6 +43,15 @@ def db_session():
         connect_args={"check_same_thread": False},
         poolclass=StaticPool,
     )
+    if SUPPORTS_SCHEMAS:
+        # Si DATABASE_URL apunta a PostgreSQL, los modelos usan un schema por módulo. SQLite no tiene
+        # schemas, pero cada base adjunta en memoria hace de uno, y así estas pruebas siguen corriendo
+        # sin PostgreSQL en el mismo proceso que las de integración.
+        @event.listens_for(engine, "connect")
+        def _attach_schemas(dbapi_connection, _record):
+            for schema in MODULE_SCHEMAS:
+                dbapi_connection.execute(f'ATTACH DATABASE ":memory:" AS "{schema}"')
+
     Base.metadata.create_all(bind=engine)
     session = sessionmaker(autocommit=False, autoflush=False, bind=engine)()
     try:

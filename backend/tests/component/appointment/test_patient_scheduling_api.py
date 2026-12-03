@@ -1,4 +1,4 @@
-"""Pruebas de extremo a extremo del agendamiento autónomo del paciente."""
+"""Pruebas de componente del agendamiento autónomo del paciente (API, validaciones y BD en memoria)."""
 from datetime import date, datetime, time
 
 import pytest

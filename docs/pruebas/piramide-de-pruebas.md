@@ -1,0 +1,119 @@
+# Pirámide de pruebas del monolito modular
+
+Las pruebas del backend están ordenadas por nivel, siguiendo la pirámide de Mike Cohn y la
+estructura de carpetas (`unit`, `component`, `integration`, `e2e`) de la guía *16-Testing* del
+curso. Cuanto más arriba, menos pruebas, porque son más lentas y usan más infraestructura real.
+
+```
+                         ▲  3   aceptación   criterios Dado/Cuando/Entonces, stack real
+                        ▲▲▲ 4   sistema      Docker completo: Keycloak, JWT y PostgreSQL reales
+                       ▲▲▲▲▲ 8  integración  PostgreSQL real (schemas, restricciones únicas)
+                      ▲▲▲▲▲▲▲ 102 componente API de un módulo, BD en memoria, Keycloak simulado
+                     ▲▲▲▲▲▲▲▲▲ 106 unitarias reglas de negocio aisladas, sin BD ni HTTP
+```
+
+| Nivel | Carpeta | Cantidad | Qué prueba | Qué es real y qué es doble | Tiempo de toda la suite |
+|---|---|---|---|---|---|
+| Unitaria | `tests/unit/` | 106 | Entidades, validadores, casos de uso y reglas, cada pieza aislada | Nada real: dobles simples (repositorios, reloj, Keycloak simulado) | ~4 s |
+| Componente | `tests/component/` | 102 | La API completa de un módulo (ruta → caso de uso → repositorio → BD) | FastAPI y SQLAlchemy reales; BD SQLite en memoria; usuario o JWT firmado con llave de prueba; reloj fijo | ~8 s |
+| Integración | `tests/integration/` | 8 | Los módulos con la base de datos real y entre sí | **PostgreSQL real** (`piedrazul_test`); sin dobles de datos | ~2 s |
+| Sistema | `tests/e2e/system/` | 4 | El stack completo funcionando y conectado | **Todo real**: frontend, backend, PostgreSQL y Keycloak; JWT reales | ~2 s (sistema y aceptación juntas) |
+| Aceptación | `tests/e2e/acceptance/` | 3 | Los criterios de aceptación de las historias de usuario | **Todo real**, igual que sistema | ~2 s (sistema y aceptación juntas) |
+
+El frontend tiene sus pruebas junto a cada componente (`*.spec.ts`, Vitest): reglas puras,
+servicios con HTTP simulado y componentes que renderizan el DOM (14 archivos, 55 pruebas en la
+última ejecución). No hay pruebas de navegador (Playwright).
+
+## Estructura de carpetas
+
+```
+backend/tests/
+├─ conftest.py, auth_helpers.py, scheduling_helpers.py   fixtures y datos compartidos
+├─ unit/            appointment · patient · identity · medical_staff · core · shared
+├─ component/       appointment · patient · identity · medical_staff · configuration · core
+├─ integration/     appointment · patient · core         (conftest.py: PostgreSQL de pruebas)
+└─ e2e/             conftest.py: HTTP contra el stack
+   ├─ system/       test_stack.py
+   └─ acceptance/   test_acceptance_criteria.py
+```
+
+Dentro de cada nivel, las carpetas repiten los módulos del monolito (`appointment`, `patient`,
+`identity`, `medical_staff`, `configuration`), para encontrar rápido la prueba de cada uno.
+
+## Ejemplos de cada nivel
+
+| Nivel | Ejemplo | Qué demuestra |
+|---|---|---|
+| Unitaria | `unit/appointment/test_export_csv.py` | El CSV lleva BOM, separa con `;`, neutraliza fórmulas y excluye canceladas, sin tocar BD ni HTTP |
+| Unitaria | `unit/appointment/test_scheduling_validators.py` | Cada eslabón de la cadena de validación del agendamiento, por separado |
+| Componente | `component/appointment/test_export_csv_api.py` | `GET …/export` responde 200 con el archivo, 204 sin citas, 404 y 403 según el rol |
+| Componente | `component/identity/test_auth_api.py` | Inicio de sesión, renovación y cierre de sesión con Keycloak simulado |
+| Integración | `integration/appointment/test_appointment_repository.py` | PostgreSQL rechaza dos reservas del mismo horario y la app lo traduce a un conflicto de negocio |
+| Integración | `integration/appointment/test_cross_module_flows.py` | Agendar (citas + pacientes + configuración) y consultar el historial, contra la BD real |
+| Sistema | `e2e/system/test_stack.py` | Keycloak firma el JWT de cada rol, el backend lo acepta y una reserva recorre todos los roles |
+| Aceptación | `e2e/acceptance/test_acceptance_criteria.py` | Los escenarios de E7-HU1 y E5-HU4, redactados como Dado/Cuando/Entonces |
+
+## Cómo ejecutarlas
+
+Todo se ejecuta con el servicio `tests` de `docker-compose.yml` (no arranca con `docker compose up`):
+
+```bash
+# Unitarias y de componente: no necesitan Docker encendido ni Keycloak
+docker compose run --rm tests tests/unit tests/component
+
+# Integración: PostgreSQL real. Cada prueba vacía las tablas, por eso exige una base *_test
+docker compose up -d db
+docker compose run --rm -e DATABASE_URL=postgresql+psycopg2://postgres:postgres@db:5432/piedrazul_test tests tests/integration
+
+# Sistema y aceptación: el stack completo y los datos de ejemplo
+docker compose up -d
+docker compose exec backend python -m app.seed
+docker compose run --rm tests tests/e2e
+```
+
+También se puede escoger un nivel por marcador: `-m unit`, `-m component`, `-m integration`,
+`-m system`, `-m acceptance` (por ejemplo `docker compose run --rm tests -m "unit or component"`).
+
+La aplicación decide al importarse si usa schemas de PostgreSQL o SQLite según `DATABASE_URL`.
+Las de integración solo corren cuando esa variable apunta a PostgreSQL, y entonces se pueden
+ejecutar **junto con todas las demás**: las de componente siguen usando SQLite en memoria, con una
+base adjunta por cada schema (ver `tests/conftest.py`). Si no hay PostgreSQL, se saltan; si el stack
+no está levantado, las e2e se saltan; y si se apunta a una base que no termina en `_test`, fallan
+antes de borrar nada.
+
+## Desde VS Code (panel Testing)
+
+La configuración está en `.vscode/settings.json`: usa pytest, el entorno `backend/.venv` y carga
+`backend/tests/test.env`, que apunta a la base `piedrazul_test` del PostgreSQL de Docker (puerto
+5433). Con `docker compose up -d` (y los datos de ejemplo) el panel corre las cinco capas juntas:
+222 pruebas pasan y 1 queda como `xfailed`. Con Docker apagado, las de integración y las e2e salen
+saltadas (flecha ↷), no falladas.
+
+## Hallazgo de las pruebas: horarios cancelados que no se pueden reservar
+
+Al subir de nivel apareció un defecto que las pruebas unitarias y de componente no mostraban por
+separado. Cuando una cita se cancela, la pantalla de disponibilidad ofrece de nuevo ese horario
+(y el validador de conflictos también lo da por libre), pero reservarlo responde **409**: la
+restricción única `uq_appointment_doctor_slot` de la base de datos es `(profesional, fecha, hora)`
+y no distingue el estado de la cita.
+
+Queda documentado en `component/appointment/test_rebook_cancelled_slot.py`, marcada como
+`xfail(strict=True)`: la suite pasa hoy y fallará cuando se corrija, recordando que hay que quitar
+la marca. La corrección propuesta es un índice único parcial que solo cuente las citas activas
+(agendadas o reagendadas); requiere migrar las bases existentes, porque la aplicación crea las
+tablas pero no las altera.
+
+## Datos que dejan las pruebas
+
+- Integración usa la base `piedrazul_test`, que se crea sola y se vacía después de cada prueba.
+- Las pruebas de sistema reservan y cancelan una cita de la paciente de prueba en cada ejecución;
+  como consecuencia del defecto anterior, esos horarios quedan cancelados y ocupados. La prueba
+  salta al siguiente horario libre, así que se puede repetir.
+
+## Lo que falta
+
+- No hay pruebas de contrato (por ejemplo con Pact), que el PDF menciona dentro de la integración:
+  la forma de las respuestas JSON se verifica indirectamente en las pruebas de componente y de
+  aceptación.
+- No hay pruebas de navegador del frontend (Playwright); la cima de la pirámide del frontend son
+  las pruebas de componente con DOM.

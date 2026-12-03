@@ -20,7 +20,7 @@ class AppointmentDirector:
         end_time: time,
         reason: str = "",
     ) -> Appointment:
-        """Cita que el propio paciente agenda desde la web (agendamiento autónomo)."""
+        """ Cita que el propio paciente agenda desde la web (agendamiento autónomo)."""
         return (
             AppointmentBuilder()
             .patient(patient_id)
@@ -45,7 +45,7 @@ class AppointmentDirector:
         reason: str = "",
         notes: str = "",
     ) -> Appointment:
-        """Cita que registra el agendador en nombre del paciente, con motivo y notas propias."""
+        """ Cita que registra el agendador en nombre del paciente, con motivo y notas propias."""
         return (
             AppointmentBuilder()
             .patient(patient_id)
