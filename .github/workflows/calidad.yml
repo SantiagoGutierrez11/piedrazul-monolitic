@@ -1,0 +1,31 @@
+name: Calidad
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  pruebas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Todas las pruebas
+        run: bash verificar.sh
+      - name: Registros si falla
+        if: failure()
+        run: docker compose logs --tail=200
+      - name: Informes
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: informes
+          path: |
+            backend/htmlcov
+            frontend/coverage
+            frontend/playwright-report

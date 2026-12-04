@@ -27,3 +27,9 @@ Thumbs.db
 
 # Sesiones de OWASP ZAP (pesan cientos de MB y guardan tráfico con tokens)
 docs/seguridad/*.session*
+
+htmlcov/
+.coverage
+frontend/coverage/
+frontend/playwright-report/
+frontend/test-results/
