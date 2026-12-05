@@ -104,26 +104,26 @@ La configuración está en `.vscode/settings.json`: usa pytest, el entorno `back
 225 pruebas pasan y 1 queda como `xfailed`. Con Docker apagado, las de integración y las e2e salen
 saltadas (flecha ↷), no falladas.
 
-## Hallazgo de las pruebas: horarios cancelados que no se pueden reservar
+## Hallazgo de las pruebas: horarios cancelados que no se podían reservar (corregido)
 
 Al subir de nivel apareció un defecto que las pruebas unitarias y de componente no mostraban por
-separado. Cuando una cita se cancela, la pantalla de disponibilidad ofrece de nuevo ese horario
-(y el validador de conflictos también lo da por libre), pero reservarlo responde **409**: la
-restricción única `uq_appointment_doctor_slot` de la base de datos es `(profesional, fecha, hora)`
-y no distingue el estado de la cita.
+separado. Cuando una cita se cancelaba, la pantalla de disponibilidad ofrecía de nuevo ese horario
+(y el validador de conflictos también lo daba por libre), pero reservarlo respondía **409**: la
+restricción única `uq_appointment_doctor_slot` de la base de datos era `(profesional, fecha, hora)`
+y no distinguía el estado de la cita.
 
-Queda documentado en `component/appointment/test_rebook_cancelled_slot.py`, marcada como
-`xfail(strict=True)`: la suite pasa hoy y fallará cuando se corrija, recordando que hay que quitar
-la marca. La corrección propuesta es un índice único parcial que solo cuente las citas activas
-(agendadas o reagendadas); requiere migrar las bases existentes, porque la aplicación crea las
-tablas pero no las altera.
+Se corrigió al implementar la cancelación del paciente: la restricción se reemplazó por el índice
+único parcial `uq_appointment_active_slot`, que solo cuenta las citas no canceladas. La migración
+(`schema_updates.free_slot_of_cancelled_appointments`) es idempotente y se aplica al arrancar.
+La prueba `component/appointment/test_rebook_cancelled_slot.py` ya no lleva `xfail`, y las pruebas
+de integración con PostgreSQL comprueban la migración y que una cita activa sigue bloqueando el
+horario (la doble reserva continúa siendo un conflicto).
 
 ## Datos que dejan las pruebas
 
 - Integración usa la base `piedrazul_test`, que se crea sola y se vacía después de cada prueba.
 - Las pruebas de sistema reservan y cancelan una cita de la paciente de prueba en cada ejecución;
-  como consecuencia del defecto anterior, esos horarios quedan cancelados y ocupados. La prueba
-  salta al siguiente horario libre, así que se puede repetir.
+  al cancelar, el horario queda libre de nuevo, así que se pueden repetir sin agotar la agenda.
 
 ## Lo que falta
 
