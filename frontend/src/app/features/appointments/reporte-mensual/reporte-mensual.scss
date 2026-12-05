@@ -1,0 +1,30 @@
+.stat__detalle {
+  font-size: 0.8rem;
+  color: var(--color-text-muted);
+}
+
+.filtros {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+  padding: 1rem 1.5rem;
+
+  label {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    min-width: 12rem;
+  }
+
+  &__acciones {
+    display: flex;
+    gap: 0.75rem;
+    margin-left: auto;
+  }
+}
+
+.grafico {
+  padding: 1.5rem;
+}

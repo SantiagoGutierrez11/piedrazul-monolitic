@@ -6,6 +6,7 @@ from pydantic import Field
 from app.modules.appointment.application.list_appointments import AppointmentWithPatient
 from app.modules.appointment.application.scheduling.patient_scheduling import PatientBooking
 from app.modules.appointment.application.scheduling_options import SchedulingOptions
+from app.modules.appointment.application.monthly_report import MonthlyReport
 from app.modules.appointment.application.upcoming import UpcomingAppointments
 from app.modules.appointment.domain.entities import Appointment, AppointmentStatus, ServiceType
 from app.shared.schemas import CamelModel
@@ -182,4 +183,38 @@ class SchedulingOptionsResponse(CamelModel):
             else None,
             window_weeks=options.window_weeks,
             last_bookable_date=options.last_bookable_date,
+        )
+
+
+class DoctorMonthlyResponse(CamelModel):
+    doctor_id: int
+    doctor_name: str
+    # Cantidad de citas de enero (posición 0) a diciembre (posición 11).
+    counts: list[int]
+    total: int
+
+
+class MonthlyReportResponse(CamelModel):
+    year: int
+    doctors: list[DoctorMonthlyResponse]
+    month_totals: list[int]
+    total: int
+    available_years: list[int]
+
+    @classmethod
+    def from_result(cls, result: MonthlyReport) -> "MonthlyReportResponse":
+        return cls(
+            year=result.year,
+            doctors=[
+                DoctorMonthlyResponse(
+                    doctor_id=doctor.doctor_id,
+                    doctor_name=doctor.doctor_name,
+                    counts=doctor.counts,
+                    total=doctor.total,
+                )
+                for doctor in result.doctors
+            ],
+            month_totals=result.month_totals,
+            total=result.total,
+            available_years=result.available_years,
         )

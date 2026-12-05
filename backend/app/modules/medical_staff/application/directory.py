@@ -36,3 +36,15 @@ class DoctorDirectory:
         """Profesional asociado a una cuenta de acceso (identificador de Keycloak)."""
         doctor = self._repository.find_by_user_id(user_id)
         return doctor.doctor_id if doctor else None
+
+    def list_active(self) -> list[DoctorSummary]:
+        """Profesionales activos, ordenados por nombre."""
+        return [
+            DoctorSummary(
+                doctor_id=doctor.doctor_id,
+                full_name=doctor.full_name,
+                specialty=doctor.specialty,
+                active=doctor.active,
+            )
+            for doctor in self._repository.find_all_active()
+        ]

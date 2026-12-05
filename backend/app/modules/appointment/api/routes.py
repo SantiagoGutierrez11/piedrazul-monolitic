@@ -15,6 +15,7 @@ from app.modules.appointment.api.schemas import (
     AttendRequest,
     CancelRequest,
     DayCountResponse,
+    MonthlyReportResponse,
     PatientBookingRequest,
     SchedulingOptionsResponse,
     SummaryResponse,
@@ -34,7 +35,9 @@ from app.modules.appointment.application.scheduling.patient_scheduling import (
 )
 from app.modules.appointment.application.scheduling_options import SchedulingOptionsQuery
 from app.modules.appointment.application.summary import AppointmentSummaryQuery
+from app.modules.appointment.application import monthly_report as monthly_report_query
 from app.modules.appointment.application import upcoming as upcoming_query
+from app.modules.appointment.application.monthly_report import MonthlyAppointmentsReport
 from app.modules.appointment.application.upcoming import UpcomingAppointmentsQuery
 from app.modules.appointment.domain.entities import AppointmentStatus, ServiceType
 from app.modules.appointment.infrastructure.authorization_repository import AuthorizationRepository
@@ -192,6 +195,18 @@ def upcoming(
     """Próximas citas (desde hoy) agrupadas por semana; el médico solo ve las suyas."""
     query = UpcomingAppointmentsQuery(use_case, DoctorDirectory(DoctorRepository(db)), clock)
     return UpcomingResponse.from_result(query.execute(user, weeks, doctor_id))
+
+
+@router.get("/report/monthly", response_model=MonthlyReportResponse)
+def monthly_report(
+    year: int | None = None,
+    _user: CurrentUser = Depends(require_role(*monthly_report_query.REPORT_ROLES)),
+    db: Session = Depends(get_db),
+    clock: Clock = Depends(get_clock),
+):
+    """Cantidad de citas por mes y profesional en un año (por defecto, el actual)."""
+    report = MonthlyAppointmentsReport(AppointmentRepository(db), DoctorDirectory(DoctorRepository(db)), clock)
+    return MonthlyReportResponse.from_result(report.execute(year))
 
 
 @router.patch(

@@ -5,6 +5,7 @@ import {
   Appointment,
   AppointmentStatus,
   AppointmentSummary,
+  MonthlyReport,
   PatientBookingRequest,
   SchedulingOptions,
   ServiceType,
@@ -61,6 +62,13 @@ export class AppointmentService {
       params = params.set('doctor_id', doctorId);
     }
     return this.http.get<UpcomingAppointments>(`${this.baseUrl}/upcoming`, { params });
+  }
+
+  /** Cantidad de citas por mes y profesional en un año (los tres roles del personal). */
+  monthlyReport(year: number) {
+    return this.http.get<MonthlyReport>(`${this.baseUrl}/report/monthly`, {
+      params: new HttpParams().set('year', year),
+    });
   }
 
   cancel(appointmentId: number) {
