@@ -45,6 +45,17 @@
   </app-status-badge>
 
   @if (cancelable()) {
-    <button type="button" class="cancelar" (click)="cancelar.emit(cita())">Cancelar</button>
+    <button
+      type="button"
+      class="cancelar"
+      [disabled]="motivoNoCancelable()"
+      [attr.title]="motivoNoCancelable() || null"
+      (click)="cancelar.emit(cita())"
+    >
+      Cancelar
+    </button>
   }
 </div>
+@if (cancelable() && motivoNoCancelable()) {
+  <p class="cita__nota">{{ motivoNoCancelable() }}</p>
+}

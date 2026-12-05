@@ -50,3 +50,7 @@ def init_db() -> None:
                 connection.execute(text(f'CREATE SCHEMA IF NOT EXISTS "{schema}"'))
 
     Base.metadata.create_all(bind=engine)
+    # create_all no altera las tablas que ya existen: los cambios posteriores se aplican aparte.
+    from app.modules.appointment.infrastructure.schema_updates import apply_schema_updates
+
+    apply_schema_updates(engine)

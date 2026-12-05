@@ -8,17 +8,20 @@ from app.shared.clock import Clock
 
 
 class CancelPatientAppointment:
-    def __init__(self, repository: AppointmentRepository, patients: PatientLookup):
+    """El paciente cancela su propia cita: con dos días de anticipación y dejando la justificación."""
+
+    def __init__(self, repository: AppointmentRepository, patients: PatientLookup, clock: Clock):
         self._repository = repository
         self._patients = patients
+        self._clock = clock
 
-    def execute(self, user_id: str, appointment_id: int) -> Appointment:
+    def execute(self, user_id: str, appointment_id: int, reason: str) -> Appointment:
         appointment = self._repository.find_by_id(appointment_id)
         # Una cita ajena se reporta como inexistente para no revelar citas de otros pacientes.
         if appointment is None or appointment.patient_id != self._patients.find_id_by_user(user_id):
             raise NotFoundError("No se encontró la cita")
 
-        appointment.cancel()
+        appointment.cancel_by_patient(self._clock.now().date(), reason)
         saved = self._repository.save(appointment)
         publish("appointment.cancelled", {"appointment_id": saved.appointment_id})
         return saved
@@ -30,12 +33,12 @@ class CancelAppointment:
     def __init__(self, repository: AppointmentRepository):
         self._repository = repository
 
-    def execute(self, appointment_id: int) -> Appointment:
+    def execute(self, appointment_id: int, reason: str = "") -> Appointment:
         appointment = self._repository.find_by_id(appointment_id)
         if appointment is None:
             raise NotFoundError("No se encontró la cita")
 
-        appointment.cancel()
+        appointment.cancel(reason)
         saved = self._repository.save(appointment)
         publish("appointment.cancelled", {"appointment_id": saved.appointment_id})
         return saved

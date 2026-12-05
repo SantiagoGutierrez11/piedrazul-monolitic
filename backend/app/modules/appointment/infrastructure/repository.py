@@ -116,6 +116,7 @@ class AppointmentRepository:
         row.reason = appointment.reason
         row.notes = appointment.notes
         row.status = appointment.status.value
+        row.cancellation_reason = appointment.cancellation_reason
 
         try:
             self._db.commit()
@@ -140,4 +141,5 @@ class AppointmentRepository:
             reason=row.reason,
             notes=row.notes,
             status=AppointmentStatus(row.status),
+            cancellation_reason=row.cancellation_reason,
         )

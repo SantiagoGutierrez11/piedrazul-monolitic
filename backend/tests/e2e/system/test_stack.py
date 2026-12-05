@@ -87,20 +87,26 @@ def test_a_booking_travels_through_every_module_and_role_of_the_system(api, logi
         assert appointment_id in in_report  # y el médico la ve en sus próximas citas
         assert maria["patientId"] == booked["patientId"]
     finally:
-        cancelled = api.patch(f"/appointments/me/{appointment_id}/cancel", headers=patient.headers)
+        cancelled = api.patch(
+            f"/appointments/me/{appointment_id}/cancel",
+            json={"reason": "Prueba de sistema: libero el horario"},
+            headers=patient.headers,
+        )
 
     assert cancelled.status_code == 200 and cancelled.json()["status"] == "CANCELADA"
+    assert cancelled.json()["cancellationReason"] == "Prueba de sistema: libero el horario"
     history = api.get(f"/appointments/patient/{booked['patientId']}/history", headers=scheduler.headers).json()
     assert [item["status"] for item in history if item["appointmentId"] == appointment_id] == ["CANCELADA"]
 
 
 def _book_first_free_slot(api: httpx.Client, headers: dict, last_bookable: str, doctor_id: int = 1) -> dict:
     """
-    Reserva el primer horario libre de la Dra. Laura Muñoz desde mañana. Un 409 se salta al siguiente:
-    el horario lo tomó otra persona o es el de una cita cancelada (ver el xfail de
+    Reserva el primer horario libre de la Dra. Laura Muñoz desde dentro de tres días: el paciente solo
+    puede cancelar con dos días de anticipación y la prueba cancela la cita al terminar. Un 409 se salta
+    al siguiente: el horario lo tomó otra persona o es el de una cita cancelada (ver el xfail de
     component/appointment/test_rebook_cancelled_slot.py: la base lo sigue ocupando).
     """
-    day, last = date.today() + timedelta(days=1), date.fromisoformat(last_bookable)
+    day, last = date.today() + timedelta(days=3), date.fromisoformat(last_bookable)
     while day <= last:
         slots = api.get(
             "/medical/availability", params={"doctor_id": doctor_id, "date": day.isoformat()}, headers=headers

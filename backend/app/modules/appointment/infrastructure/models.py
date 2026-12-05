@@ -27,6 +27,8 @@ class AppointmentModel(Base):
     reason: Mapped[str] = mapped_column(String(255), nullable=False)
     notes: Mapped[str] = mapped_column(String(255), default="", nullable=False)
     status: Mapped[str] = mapped_column(String(20), nullable=False)
+    # Justificación que deja quien cancela la cita; vacía mientras la cita no está cancelada.
+    cancellation_reason: Mapped[str] = mapped_column(String(255), default="", server_default="", nullable=False)
 
 
 class PatientAuthorizationModel(Base):

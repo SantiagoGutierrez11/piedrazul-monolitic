@@ -89,7 +89,8 @@ export class AppointmentService {
     return this.http.post<Appointment>(`${this.baseUrl}/autonomous`, request);
   }
 
-  cancelMine(appointmentId: number) {
-    return this.http.patch<Appointment>(`${this.baseUrl}/me/${appointmentId}/cancel`, {});
+  /** El paciente cancela su cita dejando la justificación (el backend exige 2 días de anticipación). */
+  cancelMine(appointmentId: number, reason: string) {
+    return this.http.patch<Appointment>(`${this.baseUrl}/me/${appointmentId}/cancel`, { reason });
   }
 }

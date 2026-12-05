@@ -1,6 +1,6 @@
 import { Component, OnInit, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { ConfirmDialog } from '../../../ui/organisms/confirm-dialog/confirm-dialog';
+import { CancelDialog } from '../../../ui/organisms/cancel-dialog/cancel-dialog';
 import { CitaItem } from '../../../ui/organisms/cita-item/cita-item';
 import { CitasDelPaciente } from '../citas-del-paciente';
 import { Alert } from '../../../ui/atoms/alert/alert';
@@ -9,7 +9,7 @@ import { EmptyState } from '../../../ui/molecules/empty-state/empty-state';
 // Todas las citas del paciente: las próximas (cancelables) y las anteriores.
 @Component({
   selector: 'app-mis-citas',
-  imports: [RouterLink, CitaItem, ConfirmDialog, Alert, EmptyState],
+  imports: [RouterLink, CitaItem, CancelDialog, Alert, EmptyState],
   providers: [CitasDelPaciente],
   template: `
     <div class="mis-citas">
@@ -29,6 +29,7 @@ import { EmptyState } from '../../../ui/molecules/empty-state/empty-state';
           <app-cita-item
             [cita]="cita"
             [cancelable]="true"
+            [motivoNoCancelable]="estado.puedeCancelar(cita) ? '' : estado.avisoCancelacionTardia"
             (cancelar)="estado.pedirCancelacion($event)"
           />
         } @empty {
@@ -56,13 +57,13 @@ import { EmptyState } from '../../../ui/molecules/empty-state/empty-state';
     </div>
 
     @if (estado.porCancelar()) {
-      <app-confirm-dialog
+      <app-cancel-dialog
         titulo="¿Cancelar tu cita?"
         [mensaje]="estado.mensajeCancelacion()"
         textoConfirmar="Sí, cancelar cita"
         textoCancelar="No, conservarla"
         [ocupado]="estado.cancelando()"
-        (confirmar)="estado.confirmarCancelacion()"
+        (confirmar)="estado.confirmarCancelacion($event)"
         (cancelar)="estado.descartarCancelacion()"
       />
     }

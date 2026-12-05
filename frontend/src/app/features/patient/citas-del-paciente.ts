@@ -4,7 +4,7 @@ import { mensajeDeError } from '../../shared/error-messages';
 import { fechaLarga, horaAmPm, hoyIso } from '../../shared/fechas';
 import { Appointment } from '../appointments/models/appointment.model';
 import { AppointmentService } from '../appointments/services/appointment.service';
-import { separarCitas } from './citas';
+import { AVISO_CANCELACION_TARDIA, puedeCancelar, separarCitas } from './citas';
 
 // Estado compartido por Inicio y Mis Citas: las citas del paciente y su cancelación.
 // Se provee en cada componente, así cada pantalla carga sus datos al abrirse.
@@ -25,9 +25,17 @@ export class CitasDelPaciente {
   readonly mensajeCancelacion = computed(() => {
     const cita = this.porCancelar();
     return cita
-      ? `Tu cita del ${fechaLarga(cita.date)} a las ${horaAmPm(cita.startTime)} con ${cita.doctorName} quedará cancelada y el horario se liberará para otros pacientes.`
+      ? `Tu cita del ${fechaLarga(cita.date)} a las ${horaAmPm(cita.startTime)} con ${cita.doctorName} quedará cancelada y el horario se liberará para otros pacientes. Cuéntanos el motivo para continuar.`
       : '';
   });
+
+  /** Texto que explica por qué una cita ya no se puede cancelar. */
+  readonly avisoCancelacionTardia = AVISO_CANCELACION_TARDIA;
+
+  /** Solo se puede cancelar con dos días de anticipación como mínimo. */
+  puedeCancelar(cita: Appointment): boolean {
+    return puedeCancelar(cita, hoyIso());
+  }
 
   cargar(): void {
     this.appointmentService.mine().subscribe({
@@ -42,6 +50,10 @@ export class CitasDelPaciente {
   pedirCancelacion(cita: Appointment): void {
     this.aviso.set('');
     this.error.set('');
+    if (!this.puedeCancelar(cita)) {
+      this.error.set(AVISO_CANCELACION_TARDIA);
+      return;
+    }
     this.porCancelar.set(cita);
   }
 
@@ -49,13 +61,13 @@ export class CitasDelPaciente {
     this.porCancelar.set(null);
   }
 
-  confirmarCancelacion(): void {
+  confirmarCancelacion(motivo: string): void {
     const cita = this.porCancelar();
     if (!cita) {
       return;
     }
     this.cancelando.set(true);
-    this.appointmentService.cancelMine(cita.appointmentId).subscribe({
+    this.appointmentService.cancelMine(cita.appointmentId, motivo).subscribe({
       next: () => {
         this.cancelando.set(false);
         this.porCancelar.set(null);

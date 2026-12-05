@@ -13,6 +13,7 @@ from app.core.security import CurrentUser, Role, require_role
 from app.modules.appointment.api.schemas import (
     AppointmentResponse,
     AttendRequest,
+    CancelRequest,
     DayCountResponse,
     PatientBookingRequest,
     SchedulingOptionsResponse,
@@ -198,9 +199,10 @@ def upcoming(
     response_model=AppointmentResponse,
     dependencies=[Depends(require_role(Role.AGENDADOR, Role.ADMINISTRADOR))],
 )
-def cancel_appointment(appointment_id: int, db: Session = Depends(get_db)):
-    """Cancelación hecha por el personal del centro."""
-    return AppointmentResponse.from_appointment(CancelAppointment(AppointmentRepository(db)).execute(appointment_id))
+def cancel_appointment(appointment_id: int, payload: CancelRequest | None = None, db: Session = Depends(get_db)):
+    """Cancelación hecha por el personal del centro: sin anticipación mínima y con motivo opcional."""
+    reason = payload.reason if payload else ""
+    return AppointmentResponse.from_appointment(CancelAppointment(AppointmentRepository(db)).execute(appointment_id, reason))
 
 
 @router.patch(
@@ -255,8 +257,12 @@ def schedule_autonomous(
 @router.patch("/me/{appointment_id}/cancel", response_model=AppointmentResponse)
 def cancel_my_appointment(
     appointment_id: int,
+    payload: CancelRequest | None = None,
     user: CurrentUser = Depends(current_patient_user),
     db: Session = Depends(get_db),
+    clock: Clock = Depends(get_clock),
 ):
-    use_case = CancelPatientAppointment(AppointmentRepository(db), PatientDirectory(PatientRepository(db)))
-    return AppointmentResponse.from_appointment(use_case.execute(user.user_id, appointment_id))
+    """El paciente cancela su cita con dos días de anticipación como mínimo y dejando la justificación."""
+    use_case = CancelPatientAppointment(AppointmentRepository(db), PatientDirectory(PatientRepository(db)), clock)
+    reason = payload.reason if payload else ""
+    return AppointmentResponse.from_appointment(use_case.execute(user.user_id, appointment_id, reason))

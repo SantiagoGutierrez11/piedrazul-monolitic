@@ -65,6 +65,18 @@
   &:hover:not(:disabled) {
     background: var(--color-danger-soft);
   }
+
+  &:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+}
+
+// Explica por qué una cita ya no se puede cancelar, justo debajo de su fila.
+.cita__nota {
+  margin: -0.5rem 1.5rem 0.9rem 5.25rem;
+  font-size: 0.82rem;
+  color: var(--color-text-muted);
 }
 
 @media (max-width: 640px) {
