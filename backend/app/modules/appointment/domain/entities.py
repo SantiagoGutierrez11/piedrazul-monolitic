@@ -59,6 +59,10 @@ class AppointmentStatus(str, Enum):
 
 ACTIVE_STATUSES = frozenset({AppointmentStatus.AGENDADA, AppointmentStatus.REAGENDADA})
 
+# Un paciente solo puede cancelar su cita con esta anticipación mínima (en días) y debe justificarlo.
+MIN_CANCELLATION_NOTICE_DAYS = 2
+MAX_CANCELLATION_REASON_LENGTH = 255
+
 
 @dataclass
 class Appointment:
@@ -73,6 +77,7 @@ class Appointment:
     notes: str = ""
     status: AppointmentStatus = AppointmentStatus.AGENDADA
     appointment_id: int | None = field(default=None)
+    cancellation_reason: str = ""
 
     @property
     def is_active(self) -> bool:
@@ -85,12 +90,37 @@ class Appointment:
     def reschedule(self) -> None:
         self.status = AppointmentStatus.REAGENDADA
 
-    def cancel(self) -> None:
+    def _ensure_not_closed(self) -> None:
         if self.status == AppointmentStatus.CANCELADA:
             raise ConflictError("La cita ya está cancelada")
         if self.status == AppointmentStatus.ATENDIDA:
             raise ConflictError("No se puede cancelar una cita que ya fue atendida")
+
+    def cancel(self, reason: str = "") -> None:
+        """Cancelación del personal: sin anticipación mínima y con justificación opcional."""
+        self._ensure_not_closed()
         self.status = AppointmentStatus.CANCELADA
+        self.cancellation_reason = reason.strip()
+
+    def can_be_cancelled_by_patient(self, today: date) -> bool:
+        """Una cita activa se puede cancelar hasta MIN_CANCELLATION_NOTICE_DAYS días antes de su fecha."""
+        return self.is_active and (self.date - today).days >= MIN_CANCELLATION_NOTICE_DAYS
+
+    def cancel_by_patient(self, today: date, reason: str) -> None:
+        """Cancelación del propio paciente: con la anticipación mínima y dejando la justificación."""
+        self._ensure_not_closed()
+        if (self.date - today).days < MIN_CANCELLATION_NOTICE_DAYS:
+            raise ValidationError(
+                f"Solo puedes cancelar una cita con al menos {MIN_CANCELLATION_NOTICE_DAYS} días de anticipación"
+            )
+        reason = reason.strip()
+        if not reason:
+            raise ValidationError("Debes escribir el motivo de la cancelación")
+        if len(reason) > MAX_CANCELLATION_REASON_LENGTH:
+            raise ValidationError(
+                f"El motivo de la cancelación no puede superar los {MAX_CANCELLATION_REASON_LENGTH} caracteres"
+            )
+        self.cancel(reason)
 
     def mark_as_attended(self, today: date) -> None:
         if self.status == AppointmentStatus.CANCELADA:
