@@ -1,0 +1,77 @@
+:host {
+  display: block;
+}
+
+.grafico {
+  position: relative; // contiene la tabla oculta para lectores de pantalla
+  margin: 0;
+
+  &__titulo {
+    margin-bottom: 0.5rem;
+    font-size: 1.05rem;
+    font-weight: 700;
+    text-align: center;
+  }
+
+  &__svg {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+}
+
+.rejilla {
+  stroke: var(--color-border);
+  stroke-width: 1;
+}
+
+.linea-base {
+  stroke: var(--color-border-strong);
+  stroke-width: 1.5;
+}
+
+.eje {
+  font-size: 12px;
+  fill: var(--color-text-muted);
+
+  &--titulo {
+    font-weight: 600;
+  }
+}
+
+.barra:hover {
+  opacity: 0.8;
+}
+
+.leyenda {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem 1.5rem;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.9rem;
+
+  li {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  &__color {
+    width: 0.85rem;
+    height: 0.85rem;
+    border-radius: 3px;
+  }
+}
+
+// La tabla con los mismos datos es para lectores de pantalla; no se ve.
+.solo-lectores {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
