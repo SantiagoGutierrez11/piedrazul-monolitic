@@ -1,0 +1,62 @@
+<app-page-header
+  titulo="Citas por mes"
+  subtitulo="Cantidad de citas atendidas y programadas por mes y médico. Las canceladas no se cuentan."
+/>
+
+<form class="filtros card" (submit)="$event.preventDefault(); buscar()">
+  <label>
+    Tipo
+    <select name="tipo" [ngModel]="tipoElegido()" (ngModelChange)="cambiarTipo($event)">
+      @for (tipo of tipos; track tipo.valor) {
+        <option [ngValue]="tipo.valor">{{ tipo.etiqueta }}</option>
+      }
+    </select>
+  </label>
+  <label>
+    Año
+    <select name="anio" [ngModel]="anioElegido()" (ngModelChange)="cambiarAnio($event)">
+      @for (anio of anios(); track anio) {
+        <option [ngValue]="anio">{{ anio }}</option>
+      }
+    </select>
+  </label>
+  <div class="filtros__acciones">
+    <button type="submit" [disabled]="cargando()">{{ cargando() ? 'Buscando...' : 'Buscar' }}</button>
+    <button type="button" class="secondary" (click)="cerrar()">Cerrar</button>
+  </div>
+</form>
+
+@if (error()) {
+  <app-alert tono="error">{{ error() }}</app-alert>
+}
+
+@if (reporte(); as datos) {
+  <section class="stats">
+    <app-stat-card [etiqueta]="'Citas en ' + datos.year" [valor]="datos.total" />
+    @if (mesPico(); as pico) {
+      <app-stat-card etiqueta="Mes con más citas" [valor]="pico.total" tono="warn">
+        <span class="stat__detalle">{{ pico.mes }}</span>
+      </app-stat-card>
+    } @else {
+      <app-stat-card etiqueta="Mes con más citas" valor="—" />
+    }
+    @if (medicoConMas(); as medico) {
+      <app-stat-card etiqueta="Médico con más citas" [valor]="medico.total" tono="ok">
+        <span class="stat__detalle">{{ medico.doctorName }}</span>
+      </app-stat-card>
+    } @else {
+      <app-stat-card etiqueta="Médico con más citas" valor="—" />
+    }
+  </section>
+
+  <section class="card grafico">
+    @if (datos.total === 0) {
+      <app-empty-state>No hay citas registradas en {{ datos.year }}.</app-empty-state>
+    }
+    <app-grouped-bar-chart [titulo]="titulo()" [categorias]="meses" [series]="series()" />
+  </section>
+} @else if (!error()) {
+  <section class="card grafico">
+    <app-empty-state>Generando el reporte...</app-empty-state>
+  </section>
+}

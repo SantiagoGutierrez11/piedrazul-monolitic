@@ -57,6 +57,22 @@ export interface UpcomingAppointments {
   weeks: UpcomingWeek[];
 }
 
+// GET /appointments/report/monthly: citas no canceladas por mes y profesional en un año.
+export interface DoctorMonthly {
+  doctorId: number;
+  doctorName: string;
+  counts: number[]; // enero a diciembre
+  total: number;
+}
+
+export interface MonthlyReport {
+  year: number;
+  doctors: DoctorMonthly[];
+  monthTotals: number[];
+  total: number;
+  availableYears: number[];
+}
+
 // Cuerpo de POST /appointments/autonomous: el paciente sale del token, no se envía.
 export interface PatientBookingRequest {
   doctorId: number;

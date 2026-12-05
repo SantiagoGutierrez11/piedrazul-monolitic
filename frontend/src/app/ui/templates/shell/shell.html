@@ -56,6 +56,19 @@
       }
 
       @if (can('medico', 'agendador', 'administrador')) {
+        <a class="nav-item" routerLink="/appointments/reporte" routerLinkActive="active">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="M4 20V4" stroke-linecap="round" />
+            <path d="M4 20h16" stroke-linecap="round" />
+            <rect x="7" y="11" width="3" height="6" rx="0.5" />
+            <rect x="12" y="7" width="3" height="10" rx="0.5" />
+            <rect x="17" y="13" width="3" height="4" rx="0.5" />
+          </svg>
+          Citas por Mes
+        </a>
+      }
+
+      @if (can('medico', 'agendador', 'administrador')) {
         <a class="nav-item" routerLink="/appointments/historial" routerLinkActive="active">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
             <circle cx="10" cy="10" r="6" />
