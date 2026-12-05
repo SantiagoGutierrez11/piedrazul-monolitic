@@ -1,4 +1,6 @@
 fastapi>=0.115
+# fastapi 0.165 + opentelemetry-api 1.46 responde 500 en todas las rutas (get_logger cambió de firma)
+opentelemetry-api<1.46
 uvicorn[standard]>=0.30
 sqlalchemy>=2.0
 psycopg2-binary>=2.9

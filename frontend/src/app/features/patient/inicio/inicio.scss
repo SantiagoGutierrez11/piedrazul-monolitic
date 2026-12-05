@@ -121,6 +121,18 @@
   &:hover:not(:disabled) {
     background: var(--color-danger-soft);
   }
+
+  &:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+}
+
+// Explica por qué la próxima cita ya no se puede cancelar.
+.proxima__nota {
+  margin: 0.75rem 0 0;
+  font-size: 0.85rem;
+  color: var(--color-text-muted);
 }
 
 .ayuda {

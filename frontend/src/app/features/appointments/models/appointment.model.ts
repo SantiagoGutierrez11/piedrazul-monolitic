@@ -32,6 +32,7 @@ export interface Appointment {
   reason: string;
   notes?: string;
   status: AppointmentStatus;
+  cancellationReason?: string; // justificación de quien canceló; vacía si la cita no está cancelada
 }
 
 // GET /appointments/summary: indicadores de los paneles del agendador y el administrador.

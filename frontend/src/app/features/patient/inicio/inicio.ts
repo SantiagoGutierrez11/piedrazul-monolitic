@@ -1,7 +1,7 @@
 import { Component, OnInit, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../../core/auth/auth.service';
-import { ConfirmDialog } from '../../../ui/organisms/confirm-dialog/confirm-dialog';
+import { CancelDialog } from '../../../ui/organisms/cancel-dialog/cancel-dialog';
 import { fechaCompleta, fechaLarga, horaAmPm, hoyIso } from '../../../shared/fechas';
 import { SERVICE_LABELS } from '../../appointments/models/appointment.model';
 import { CitaItem } from '../../../ui/organisms/cita-item/cita-item';
@@ -15,7 +15,7 @@ const CITAS_EN_HISTORIAL = 5;
 // Pantalla principal del paciente: próxima cita, historial reciente y acceso al agendamiento.
 @Component({
   selector: 'app-inicio-paciente',
-  imports: [RouterLink, CitaItem, ConfirmDialog, Alert, EmptyState, PageHeader],
+  imports: [RouterLink, CitaItem, CancelDialog, Alert, EmptyState, PageHeader],
   providers: [CitasDelPaciente],
   templateUrl: './inicio.html',
   styleUrl: './inicio.scss',

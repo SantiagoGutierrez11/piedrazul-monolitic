@@ -8,21 +8,25 @@ curso. Cuanto más arriba, menos pruebas, porque son más lentas y usan más inf
                          ▲  3   aceptación   criterios Dado/Cuando/Entonces, stack real
                         ▲▲▲ 4   sistema      Docker completo: Keycloak, JWT y PostgreSQL reales
                        ▲▲▲▲▲ 8  integración  PostgreSQL real (schemas, restricciones únicas)
-                      ▲▲▲▲▲▲▲ 102 componente API de un módulo, BD en memoria, Keycloak simulado
+                      ▲▲▲▲▲▲▲ 105 componente API de un módulo, BD en memoria, Keycloak simulado
                      ▲▲▲▲▲▲▲▲▲ 106 unitarias reglas de negocio aisladas, sin BD ni HTTP
 ```
 
 | Nivel | Carpeta | Cantidad | Qué prueba | Qué es real y qué es doble | Tiempo de toda la suite |
 |---|---|---|---|---|---|
 | Unitaria | `tests/unit/` | 106 | Entidades, validadores, casos de uso y reglas, cada pieza aislada | Nada real: dobles simples (repositorios, reloj, Keycloak simulado) | ~4 s |
-| Componente | `tests/component/` | 102 | La API completa de un módulo (ruta → caso de uso → repositorio → BD) | FastAPI y SQLAlchemy reales; BD SQLite en memoria; usuario o JWT firmado con llave de prueba; reloj fijo | ~8 s |
+| Componente | `tests/component/` | 105 (104 pasan y 1 `xfail`) | La API completa de un módulo (ruta → caso de uso → repositorio → BD) | FastAPI y SQLAlchemy reales; BD SQLite en memoria; usuario o JWT firmado con llave de prueba; reloj fijo | ~8 s |
 | Integración | `tests/integration/` | 8 | Los módulos con la base de datos real y entre sí | **PostgreSQL real** (`piedrazul_test`); sin dobles de datos | ~2 s |
 | Sistema | `tests/e2e/system/` | 4 | El stack completo funcionando y conectado | **Todo real**: frontend, backend, PostgreSQL y Keycloak; JWT reales | ~2 s (sistema y aceptación juntas) |
 | Aceptación | `tests/e2e/acceptance/` | 3 | Los criterios de aceptación de las historias de usuario | **Todo real**, igual que sistema | ~2 s (sistema y aceptación juntas) |
 
 El frontend tiene sus pruebas junto a cada componente (`*.spec.ts`, Vitest): reglas puras,
-servicios con HTTP simulado y componentes que renderizan el DOM (14 archivos, 55 pruebas en la
-última ejecución). No hay pruebas de navegador (Playwright).
+servicios con HTTP simulado y componentes que renderizan el DOM (24 archivos, 81 pruebas en la
+última ejecución). Encima de ellas, `frontend/e2e/piedrazul.e2e.ts` tiene 4 recorridos de punta a
+punta con **Playwright** y un navegador real (Chromium) contra el stack levantado: cada rol llega a
+su pantalla, la cita agendada sigue ahí al recargar, la cancelada no vuelve y un paciente no puede
+abrir la agenda del personal. El backend se ejecuta con cobertura (`--cov=app`, 93 %) y el script
+`verificar.ps1` / `verificar.sh` corre todas las capas en orden.
 
 ## Estructura de carpetas
 
@@ -69,7 +73,18 @@ docker compose run --rm -e DATABASE_URL=postgresql+psycopg2://postgres:postgres@
 docker compose up -d
 docker compose exec backend python -m app.seed
 docker compose run --rm tests tests/e2e
+
+# Frontend (Vitest) y punta a punta con navegador (Playwright), desde la carpeta frontend/
+cd frontend
+npm ci
+npx ng test --watch=false
+npx playwright install chromium
+npx playwright test --headed      # --headed muestra el navegador; sin la bandera corre oculto
 ```
+
+> Si la ruta del proyecto contiene un `#` (por ejemplo `Semestre##7`), `ng test` falla con
+> `Cannot find module '/node_modules/rxjs/...'` porque Vitest corta la ruta en el `#`. Hay que
+> clonar el proyecto en una ruta sin ese carácter. Playwright no tiene ese problema.
 
 También se puede escoger un nivel por marcador: `-m unit`, `-m component`, `-m integration`,
 `-m system`, `-m acceptance` (por ejemplo `docker compose run --rm tests -m "unit or component"`).
@@ -86,7 +101,7 @@ antes de borrar nada.
 La configuración está en `.vscode/settings.json`: usa pytest, el entorno `backend/.venv` y carga
 `backend/tests/test.env`, que apunta a la base `piedrazul_test` del PostgreSQL de Docker (puerto
 5433). Con `docker compose up -d` (y los datos de ejemplo) el panel corre las cinco capas juntas:
-222 pruebas pasan y 1 queda como `xfailed`. Con Docker apagado, las de integración y las e2e salen
+225 pruebas pasan y 1 queda como `xfailed`. Con Docker apagado, las de integración y las e2e salen
 saltadas (flecha ↷), no falladas.
 
 ## Hallazgo de las pruebas: horarios cancelados que no se pueden reservar
@@ -115,5 +130,5 @@ tablas pero no las altera.
 - No hay pruebas de contrato (por ejemplo con Pact), que el PDF menciona dentro de la integración:
   la forma de las respuestas JSON se verifica indirectamente en las pruebas de componente y de
   aceptación.
-- No hay pruebas de navegador del frontend (Playwright); la cima de la pirámide del frontend son
-  las pruebas de componente con DOM.
+- Los 4 recorridos de Playwright cubren lo esencial (roles, agendar, cancelar, permisos); no
+  cubren todavía el historial por cédula ni la exportación a CSV desde el navegador.

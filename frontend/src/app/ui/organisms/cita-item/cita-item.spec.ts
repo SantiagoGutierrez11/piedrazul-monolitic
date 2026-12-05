@@ -27,6 +27,11 @@ const CITA: Appointment = {
       [cancelable]="true"
       (cancelar)="pedidas.push($event.appointmentId)"
     />
+    <app-cita-item
+      [cita]="cita"
+      [cancelable]="true"
+      motivoNoCancelable="Solo puedes cancelar con 2 días de anticipación."
+    />
   `,
 })
 class Anfitrion {
@@ -62,6 +67,13 @@ describe('CitaItem', () => {
 
     expect(sinBoton.querySelector('button.cancelar')).toBeNull();
     expect(conBoton.querySelector('button.cancelar')).not.toBeNull();
+  });
+
+  it('disables the cancel button and explains why when the appointment can no longer be cancelled', () => {
+    const [, , bloqueada] = render().items;
+
+    expect(bloqueada.querySelector<HTMLButtonElement>('button.cancelar')!.disabled).toBe(true);
+    expect(bloqueada.querySelector('.cita__nota')!.textContent).toContain('2 días de anticipación');
   });
 
   it('asks to cancel the appointment it shows', () => {

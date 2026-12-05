@@ -27,6 +27,8 @@ class AppointmentResponse(CamelModel):
     reason: str
     notes: str = ""
     status: AppointmentStatus
+    # Justificación de la cancelación; vacía si la cita no está cancelada.
+    cancellation_reason: str = ""
 
     @classmethod
     def from_appointment(cls, appointment: Appointment) -> "AppointmentResponse":
@@ -42,6 +44,7 @@ class AppointmentResponse(CamelModel):
             reason=appointment.reason,
             notes=appointment.notes,
             status=appointment.status,
+            cancellation_reason=appointment.cancellation_reason,
         )
 
     @classmethod
@@ -99,6 +102,15 @@ class UpcomingResponse(CamelModel):
             total=sum(week.total for week in weeks),
             weeks=weeks,
         )
+
+
+class CancelRequest(CamelModel):
+    """
+    Justificación de la cancelación. Es opcional en el contrato para que su ausencia la rechace
+    la regla de negocio con un mensaje claro, igual que una justificación en blanco.
+    """
+
+    reason: str = ""
 
 
 class PatientBookingRequest(CamelModel):

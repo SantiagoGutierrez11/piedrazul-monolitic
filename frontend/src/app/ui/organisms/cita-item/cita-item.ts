@@ -17,6 +17,8 @@ import { StatusBadge } from '../../atoms/status-badge/status-badge';
 export class CitaItem {
   readonly cita = input.required<Appointment>();
   readonly cancelable = input(false);
+  // Texto que explica por qué la cita ya no se puede cancelar; si viene, el botón queda desactivado.
+  readonly motivoNoCancelable = input('');
   readonly cancelar = output<Appointment>();
 
   readonly fechaLarga = fechaLarga;

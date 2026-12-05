@@ -62,7 +62,12 @@
             </div>
           </div>
 
-          <button type="button" class="cancelar" (click)="estado.pedirCancelacion(cita)">
+          <button
+            type="button"
+            class="cancelar"
+            [disabled]="!estado.puedeCancelar(cita)"
+            (click)="estado.pedirCancelacion(cita)"
+          >
             <svg
               viewBox="0 0 24 24"
               fill="none"
@@ -74,6 +79,9 @@
             </svg>
             Cancelar cita
           </button>
+          @if (!estado.puedeCancelar(cita)) {
+            <p class="proxima__nota">{{ estado.avisoCancelacionTardia }}</p>
+          }
         </div>
       } @else {
         <app-empty-state>
@@ -114,13 +122,13 @@
 </div>
 
 @if (estado.porCancelar()) {
-  <app-confirm-dialog
+  <app-cancel-dialog
     titulo="¿Cancelar tu cita?"
     [mensaje]="estado.mensajeCancelacion()"
     textoConfirmar="Sí, cancelar cita"
     textoCancelar="No, conservarla"
     [ocupado]="estado.cancelando()"
-    (confirmar)="estado.confirmarCancelacion()"
+    (confirmar)="estado.confirmarCancelacion($event)"
     (cancelar)="estado.descartarCancelacion()"
   />
 }

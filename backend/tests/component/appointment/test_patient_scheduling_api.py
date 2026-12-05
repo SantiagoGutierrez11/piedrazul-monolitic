@@ -172,9 +172,9 @@ def test_patient_lists_only_her_appointments(maria, db_session):
 
 
 def test_cancelling_frees_the_patient_to_book_again(maria):
-    appointment_id = maria.post(URL, json=_booking()).json()["appointmentId"]
+    appointment_id = maria.post(URL, json=_booking(date="2026-03-12")).json()["appointmentId"]
 
-    cancelled = maria.patch(f"/api/v1/appointments/me/{appointment_id}/cancel")
+    cancelled = maria.patch(f"/api/v1/appointments/me/{appointment_id}/cancel", json={"reason": "Viaje de trabajo"})
     rebooked = maria.post(URL, json=_booking(startTime="10:30"))
 
     assert cancelled.json()["status"] == "CANCELADA"
@@ -182,9 +182,9 @@ def test_cancelling_frees_the_patient_to_book_again(maria):
 
 
 def test_patient_cannot_cancel_someone_elses_appointment(maria, db_session):
-    other = book(db_session, CARLOS_ID, GENERAL, date(2026, 3, 11), time(8, 0))
+    other = book(db_session, CARLOS_ID, GENERAL, date(2026, 3, 13), time(8, 0))
 
-    response = maria.patch(f"/api/v1/appointments/me/{other.appointment_id}/cancel")
+    response = maria.patch(f"/api/v1/appointments/me/{other.appointment_id}/cancel", json={"reason": "Viaje"})
 
     assert response.status_code == 404
 
