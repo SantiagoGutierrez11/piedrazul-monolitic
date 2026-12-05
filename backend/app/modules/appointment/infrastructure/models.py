@@ -1,19 +1,32 @@
 """Tablas del schema `appointment`."""
 from datetime import date as date_type, datetime, time
 
-from sqlalchemy import Boolean, Date, DateTime, Integer, String, Time, UniqueConstraint
+from sqlalchemy import Boolean, Date, DateTime, Index, Integer, String, Time, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base, module_table_args
 
 
+# Una cita cancelada libera su horario: el índice único solo cuenta las citas que no están canceladas.
+ACTIVE_SLOT_INDEX = "uq_appointment_active_slot"
+ACTIVE_SLOT_FILTER = "status <> 'CANCELADA'"
+
+
 class AppointmentModel(Base):
     __tablename__ = "appointment"
-    # Esta restricción es la que evita la doble reserva cuando dos agendadores
-    # confirman el mismo horario a la vez (ver Vista de Procesos del taller).
+    # Este índice es el que evita la doble reserva cuando dos agendadores confirman el mismo
+    # horario a la vez (ver Vista de Procesos del taller), sin bloquear el de una cita cancelada.
     __table_args__ = module_table_args(
         "appointment",
-        UniqueConstraint("doctor_id", "date", "start_time", name="uq_appointment_doctor_slot"),
+        Index(
+            ACTIVE_SLOT_INDEX,
+            "doctor_id",
+            "date",
+            "start_time",
+            unique=True,
+            postgresql_where=text(ACTIVE_SLOT_FILTER),
+            sqlite_where=text(ACTIVE_SLOT_FILTER),
+        ),
     )
 
     appointment_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
