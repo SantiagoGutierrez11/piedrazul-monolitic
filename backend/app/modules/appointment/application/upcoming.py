@@ -8,8 +8,8 @@ hoy. Se incluyen las semanas sin citas para que el reporte muestre también los 
 from dataclasses import dataclass
 from datetime import date, timedelta
 
-from app.core.exceptions import ForbiddenError, NotFoundError
 from app.core.security import CurrentUser, Role
+from app.modules.appointment.application.agenda_scope import doctor_in_scope
 from app.modules.appointment.application.list_appointments import (
     AppointmentWithPatient,
     ListAppointments,
@@ -45,7 +45,7 @@ class UpcomingAppointmentsQuery:
     def execute(
         self, user: CurrentUser, weeks: int = DEFAULT_WEEKS, doctor_id: int | None = None
     ) -> UpcomingAppointments:
-        doctor_id = self._doctor_filter(user, doctor_id)
+        doctor_id = doctor_in_scope(user, doctor_id, self._doctors)
         today = self._clock.now().date()
         mondays = [today - timedelta(days=today.weekday()) + timedelta(weeks=n) for n in range(weeks)]
         date_to = mondays[-1] + timedelta(days=6)
@@ -63,14 +63,3 @@ class UpcomingAppointmentsQuery:
                 for monday in mondays
             ],
         )
-
-    def _doctor_filter(self, user: CurrentUser, doctor_id: int | None) -> int | None:
-        """Agendador y administrador ven todo el centro (o un profesional); el médico, solo lo suyo."""
-        if user.has_any((Role.AGENDADOR, Role.ADMINISTRADOR)):
-            return doctor_id
-        own_doctor_id = self._doctors.find_id_by_user(user.user_id)
-        if own_doctor_id is None:
-            raise NotFoundError("No se encontró el perfil del profesional")
-        if doctor_id is not None and doctor_id != own_doctor_id:
-            raise ForbiddenError("Solo puedes ver tu propia agenda")
-        return own_doctor_id

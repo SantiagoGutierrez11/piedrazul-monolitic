@@ -68,6 +68,39 @@ def test_cancelled_appointment_cannot_be_attended():
 
 
 # Autorización
+# No asistió
+@pytest.mark.parametrize(
+    ("now", "missed"),
+    [(datetime(2026, 3, 10, 10, 29), False), (datetime(2026, 3, 10, 10, 30), True), (datetime(2026, 3, 11, 8, 0), True)],
+)
+def test_a_pending_appointment_is_missed_one_hour_after_it_ends(now, missed):
+    appointment = _appointment()  # de 9:00 a 9:30
+
+    assert appointment.mark_as_missed_if_overdue(now) is missed
+    assert (appointment.status == AppointmentStatus.NO_ASISTIO) is missed
+
+
+@pytest.mark.parametrize("status", [AppointmentStatus.ATENDIDA, AppointmentStatus.CANCELADA])
+def test_closed_appointments_are_never_marked_as_missed(status):
+    appointment = _appointment(status)
+
+    assert appointment.mark_as_missed_if_overdue(datetime(2026, 3, 12, 8, 0)) is False
+    assert appointment.status == status
+
+
+def test_the_doctor_can_still_attend_a_missed_appointment_the_same_day():
+    appointment = _appointment(AppointmentStatus.NO_ASISTIO)
+
+    appointment.mark_as_attended(ON_DATE)
+
+    assert appointment.status == AppointmentStatus.ATENDIDA
+
+
+def test_a_missed_appointment_cannot_be_cancelled():
+    with pytest.raises(ConflictError):
+        _appointment(AppointmentStatus.NO_ASISTIO).cancel()
+
+
 def test_authorization_lasts_one_month_and_is_single_use():
     granted_at = datetime(2026, 1, 31, 10, 0)
     authorization = PatientAuthorization.grant(_appointment(), ServiceType.FISIOTERAPIA, granted_at)

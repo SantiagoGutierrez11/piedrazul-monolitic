@@ -6,7 +6,7 @@ no en los routers ni en los servicios de aplicación.
 """
 import calendar
 from dataclasses import dataclass, field
-from datetime import date, datetime, time
+from datetime import date, datetime, time, timedelta
 from enum import Enum
 
 from app.core.exceptions import ConflictError, ValidationError
@@ -55,12 +55,16 @@ class AppointmentStatus(str, Enum):
     REAGENDADA = "REAGENDADA"
     ATENDIDA = "ATENDIDA"
     CANCELADA = "CANCELADA"
+    NO_ASISTIO = "NO_ASISTIO"
 
 
 ACTIVE_STATUSES = frozenset({AppointmentStatus.AGENDADA, AppointmentStatus.REAGENDADA})
 
 # El paciente puede cancelar su cita mientras no haya llegado la hora de inicio, y debe justificarlo.
 MIN_CANCELLATION_REASON_LENGTH = 10
+
+# Una cita que sigue pendiente una hora después de su final se da por no asistida.
+MISSED_AFTER = timedelta(hours=1)
 MAX_CANCELLATION_REASON_LENGTH = 255
 
 
@@ -94,6 +98,8 @@ class Appointment:
             raise ConflictError("La cita ya está cancelada")
         if self.status == AppointmentStatus.ATENDIDA:
             raise ConflictError("No se puede cancelar una cita que ya fue atendida")
+        if self.status == AppointmentStatus.NO_ASISTIO:
+            raise ConflictError("No se puede cancelar una cita a la que el paciente no asistió")
 
     def cancel(self, reason: str = "") -> None:
         """Cancelación del personal: sin anticipación mínima y con justificación opcional."""
@@ -104,6 +110,17 @@ class Appointment:
     @property
     def starts_at(self) -> datetime:
         return datetime.combine(self.date, self.start_time)
+
+    @property
+    def ends_at(self) -> datetime:
+        return datetime.combine(self.date, self.end_time)
+
+    def mark_as_missed_if_overdue(self, now: datetime) -> bool:
+        """Pasa a no asistida si sigue pendiente una hora después de terminar. Dice si cambió."""
+        if self.is_active and now >= self.ends_at + MISSED_AFTER:
+            self.status = AppointmentStatus.NO_ASISTIO
+            return True
+        return False
 
     def can_be_cancelled_by_patient(self, now: datetime) -> bool:
         """Una cita activa se puede cancelar mientras no haya llegado su hora de inicio."""
