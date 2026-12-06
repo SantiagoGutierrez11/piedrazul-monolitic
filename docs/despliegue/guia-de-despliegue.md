@@ -91,8 +91,9 @@ En Render se elige *New > Blueprint*, se conecta el repositorio y Render crea el
 | `KEYCLOAK_CLIENT_SECRET` | el secreto regenerado en el paso 2 |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` y `OTEL_EXPORTER_OTLP_HEADERS` | los del paso 5 |
 
-`autoDeploy` está en `false`: el backend solo se publica con *Manual Deploy > Deploy latest
-commit*, después de que el flujo Calidad pasó en `main`.
+`autoDeployTrigger: checksPass` hace que Render despliegue solo cuando el flujo Calidad de GitHub
+pasa en `main`. Si una prueba falla, el backend sigue con la versión anterior. En un servicio que ya
+existe se cambia también en *Settings > Build & Deploy > Auto-Deploy: After CI Checks Pass*.
 
 ### 4. Datos de ejemplo
 
@@ -136,17 +137,14 @@ solo se ven en el monitoreo local (`docker compose --profile monitoreo up -d`).
 
 ## Despliegue continuo
 
-Hoy:
-
 - Cada pull request y cada push a `main` corren el flujo `calidad.yml` con toda la pirámide de
   pruebas.
+- Cuando el flujo pasa en `main`, Render despliega el backend solo (*After CI Checks Pass*). Si falla
+  o no corre, no despliega.
 - Netlify publica el frontend cuando el cambio entra a `main`.
-- El backend se publica con *Manual Deploy* en Render después de que el flujo pasó.
 
-Paso siguiente: agregar al flujo un trabajo `desplegar` que corra solo en `main` y después de las
-pruebas (`needs: pruebas`), que llame al *deploy hook* de Render
-(`curl -X POST "$RENDER_DEPLOY_HOOK_BACKEND"`, guardado como *secret* del repositorio) y luego
-espere a que `/ready` responda.
+Mejora posible: que Netlify también espere al flujo, por ejemplo publicando desde GitHub Actions con
+la CLI de Netlify después de las pruebas.
 
 **Volver a la versión anterior:** en Render, *Rollback* sobre el despliegue anterior; en Netlify,
 *Publish deploy* sobre el anterior. Los dos guardan el historial.
