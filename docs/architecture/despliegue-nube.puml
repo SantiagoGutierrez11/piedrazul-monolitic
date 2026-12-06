@@ -1,21 +1,26 @@
 @startuml
 !pragma layout smetana
-title Diseño de despliegue en la nube (propuesto) - Netlify, Render y Neon
+title Despliegue en la nube - Netlify, Render, Azure, Neon y Grafana Cloud
 
 actor "Pacientes y personal" as Usuarios
 node "GitHub" as GH {
   artifact "Repositorio\npiedrazul-monolitic" as Repo
-  node "GitHub Actions\n(Calidad + desplegar)" as Actions
+  node "GitHub Actions\n(flujo Calidad)" as Actions
 }
 cloud "Netlify (plan gratuito)" {
   node "frontend Angular\npiedrazul.netlify.app" as Front
 }
-cloud "Render" {
-  node "backend FastAPI (Docker)\npiedrazul-backend.onrender.com\nplan gratuito" as Back
-  node "Keycloak (Docker)\npiedrazul-keycloak.onrender.com\nplan Starter" as KC
+cloud "Render (plan gratuito)" {
+  node "backend FastAPI (Docker)\npiedrazul-backend-tf5h.onrender.com\ncreado desde render.yaml" as Back
+}
+cloud "Azure for Students" {
+  node "Azure Container Apps\nKeycloak (imagen oficial)\nrealm piedrazul" as KC
 }
 cloud "Neon (plan gratuito)" {
-  database "PostgreSQL\nbases piedrazul y keycloak" as PG
+  database "PostgreSQL\nbases piedrazul y keycloack" as PG
+}
+cloud "Grafana Cloud (plan gratuito)" {
+  node "Prometheus, Loki y Tempo\ntablero Piedrazul - Monitoreo (nube)" as Graf
 }
 
 Usuarios --> Front : HTTPS
@@ -23,14 +28,16 @@ Usuarios --> Back : HTTPS /api/v1
 Back --> KC : HTTPS inicio de sesión\ny validación de tokens
 Back --> PG : SQL con TLS
 KC --> PG : SQL con TLS
-Repo --> Actions : push a main
-Actions --> Front : netlify deploy --prod
-Actions --> Back : deploy hook
+Back --> Graf : OTLP: métricas,\ntrazas y logs
+Repo --> Actions : pull request y push a main
+Repo --> Front : publica cada cambio en main
+Repo --> Back : Manual Deploy tras\nel flujo en verde
 
 legend bottom right
-Propuesta, aún no desplegada. HTTPS y certificados
-los ponen Netlify y Render. Los secretos (base de datos,
-Keycloak) van como variables de entorno en Render y
-como secrets en GitHub. Costo: USD 7 al mes (Keycloak).
+HTTPS y certificados los ponen Netlify, Render y Azure.
+Los secretos (conexión a Neon, secreto del cliente de
+Keycloak y token de Grafana Cloud) van como variables de
+entorno en Render y en Azure, nunca en el repositorio.
+Keycloak se paga con el crédito de Azure for Students.
 endlegend
 @enduml
