@@ -15,6 +15,7 @@ microservicio independiente.
 ## Tabla de contenidos
 
 - [Ejecutar con Docker](#ejecutar-con-docker)
+- [Versión desplegada](#versión-desplegada)
 - [Monitoreo](#monitoreo)
 - [Integrantes](#integrantes)
 - [Backend (FastAPI)](#backend-fastapi)
@@ -78,6 +79,26 @@ inicio de sesión; queda con el rol `paciente` en Keycloak.
 
 ---
 
+## Versión desplegada
+
+El sistema también está publicado en internet (cómo se hizo: [docs/despliegue/guia-de-despliegue.md](docs/despliegue/guia-de-despliegue.md)):
+
+| Servicio | URL |
+|---|---|
+| Aplicación (Netlify) | https://piedrazul.netlify.app |
+| Backend (Render) | https://piedrazul-backend-tf5h.onrender.com · docs en `/docs`, salud en `/health` y `/ready` |
+| Keycloak (Azure Container Apps) | https://piedrazul-keycloack.blackfield-8f1e0a7f.northcentralus.azurecontainerapps.io · consola en `/admin` |
+| Monitoreo (Grafana Cloud) | [tablero público de solo lectura](https://grandspruce2196.grafana.net/public-dashboards/9550daeac8314b4aa7551db1b8972fbe) |
+
+- El backend usa el plan gratuito de Render: se duerme tras 15 minutos sin uso y la primera petición
+  tarda cerca de un minuto. Conviene abrir `/health` antes de una demostración.
+- La contraseña del administrador de Keycloak en la nube no es `admin`; la tiene el equipo y no va en
+  el repositorio.
+- En `/docs` las rutas protegidas piden un token: se obtiene con `POST /api/v1/auth/login` (campo `accessToken`) y se pega en
+  **Authorize**.
+
+---
+
 ## Monitoreo
 
 El backend envía métricas, trazas y logs por OpenTelemetry a Alloy, que los reparte a
@@ -88,7 +109,7 @@ docker compose --profile monitoreo up -d
 ```
 
 Grafana queda en http://localhost:3000 (`admin` / `admin`) con el tablero
-"Piedrazul - Monitoreo". El detalle está en [docs/monitoreo/monitoreo.md](docs/monitoreo/monitoreo.md).
+"Piedrazul - Monitoreo". En la nube, el backend envía lo mismo a Grafana Cloud. El detalle está en [docs/monitoreo/monitoreo.md](docs/monitoreo/monitoreo.md).
 
 ---
 
