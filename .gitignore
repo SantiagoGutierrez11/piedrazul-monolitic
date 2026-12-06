@@ -33,3 +33,6 @@ htmlcov/
 frontend/coverage/
 frontend/playwright-report/
 frontend/test-results/
+
+# Logs
+*.log
