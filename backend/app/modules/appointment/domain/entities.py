@@ -59,8 +59,8 @@ class AppointmentStatus(str, Enum):
 
 ACTIVE_STATUSES = frozenset({AppointmentStatus.AGENDADA, AppointmentStatus.REAGENDADA})
 
-# Un paciente solo puede cancelar su cita con esta anticipación mínima (en días) y debe justificarlo.
-MIN_CANCELLATION_NOTICE_DAYS = 2
+# El paciente puede cancelar su cita mientras no haya llegado la hora de inicio, y debe justificarlo.
+MIN_CANCELLATION_REASON_LENGTH = 10
 MAX_CANCELLATION_REASON_LENGTH = 255
 
 
@@ -84,7 +84,6 @@ class Appointment:
         return self.status in ACTIVE_STATUSES
 
     def schedule(self) -> None:
-        """Transición usada por el agendamiento manual y el autónomo."""
         self.status = AppointmentStatus.AGENDADA
 
     def reschedule(self) -> None:
@@ -102,20 +101,26 @@ class Appointment:
         self.status = AppointmentStatus.CANCELADA
         self.cancellation_reason = reason.strip()
 
-    def can_be_cancelled_by_patient(self, today: date) -> bool:
-        """Una cita activa se puede cancelar hasta MIN_CANCELLATION_NOTICE_DAYS días antes de su fecha."""
-        return self.is_active and (self.date - today).days >= MIN_CANCELLATION_NOTICE_DAYS
+    @property
+    def starts_at(self) -> datetime:
+        return datetime.combine(self.date, self.start_time)
 
-    def cancel_by_patient(self, today: date, reason: str) -> None:
-        """Cancelación del propio paciente: con la anticipación mínima y dejando la justificación."""
+    def can_be_cancelled_by_patient(self, now: datetime) -> bool:
+        """Una cita activa se puede cancelar mientras no haya llegado su hora de inicio."""
+        return self.is_active and now < self.starts_at
+
+    def cancel_by_patient(self, now: datetime, reason: str) -> None:
+        """Cancelación del propio paciente: antes de la hora de la cita y dejando la justificación."""
         self._ensure_not_closed()
-        if (self.date - today).days < MIN_CANCELLATION_NOTICE_DAYS:
-            raise ValidationError(
-                f"Solo puedes cancelar una cita con al menos {MIN_CANCELLATION_NOTICE_DAYS} días de anticipación"
-            )
+        if now >= self.starts_at:
+            raise ValidationError("La hora de la cita ya pasó; no se puede cancelar")
         reason = reason.strip()
         if not reason:
             raise ValidationError("Debes escribir el motivo de la cancelación")
+        if len(reason) < MIN_CANCELLATION_REASON_LENGTH:
+            raise ValidationError(
+                f"El motivo de la cancelación debe tener al menos {MIN_CANCELLATION_REASON_LENGTH} caracteres"
+            )
         if len(reason) > MAX_CANCELLATION_REASON_LENGTH:
             raise ValidationError(
                 f"El motivo de la cancelación no puede superar los {MAX_CANCELLATION_REASON_LENGTH} caracteres"

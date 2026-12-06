@@ -117,9 +117,7 @@ class ActiveAppointments:
 CLOCK = FixedClock(MONDAY_MORNING)
 
 
-# ---------------------------------------------------------------- Datos básicos
-
-
+# Datos básicos
 def test_data_validator_rejects_past_time():
     with pytest.raises(ValidationError, match="pasada"):
         DataAppointmentValidator(CLOCK).validate(_appointment(date=date(2026, 3, 9), start_time=time(6, 30)), [])
@@ -130,17 +128,18 @@ def test_data_validator_rejects_short_reason():
         DataAppointmentValidator(CLOCK).validate(_appointment(reason="ok"), [])
 
 
-# ---------------------------------------------------------------- Festivos
-
-
+# Domingos y festivos
 def test_holiday_validator_rejects_colombian_holiday():
     with pytest.raises(ValidationError, match="festivos"):
         HolidayValidator(ColombianHolidays()).validate(_appointment(date=date(2026, 3, 23)), [])
 
 
-# ---------------------------------------------------------------- Existencia y servicio
+def test_holiday_validator_rejects_sundays():
+    with pytest.raises(ValidationError, match="domingos"):
+        HolidayValidator(ColombianHolidays()).validate(_appointment(date=date(2026, 3, 15)), [])
 
 
+# Existencia y servicio
 def test_existence_validator_rejects_unknown_doctor():
     with pytest.raises(NotFoundError):
         ExistenceValidator(Doctors(None), Patients()).validate(_appointment(), [])
@@ -163,9 +162,7 @@ def test_service_validator_rejects_professional_of_another_specialty():
         ServiceOfferedValidator(Doctors()).validate(appointment, [])
 
 
-# ---------------------------------------------------------------- Cita activa y ventana
-
-
+# Cita activa y ventana
 def test_active_validator_allows_only_one_active_appointment():
     validator = ActiveAppointmentValidator(ActiveAppointments([_appointment(appointment_id=3)]), CLOCK)
 
@@ -187,9 +184,7 @@ def test_window_validator_rejects_dates_beyond_the_configured_weeks():
         validator.validate(_appointment(date=date(2026, 3, 24)), [])
 
 
-# ---------------------------------------------------------------- Horario del profesional
-
-
+# Horario del profesional
 def test_working_hours_validator_rejects_a_day_off():
     with pytest.raises(ValidationError, match="no atiende ese día"):
         WorkingHoursValidator(Schedules(hours=None)).validate(_appointment(), [])
@@ -209,9 +204,7 @@ def test_working_hours_validator_accepts_the_last_slot_of_the_day():
     WorkingHoursValidator(Schedules()).validate(_appointment(start_time=time(11, 30), end_time=time(12, 0)), [])
 
 
-# ---------------------------------------------------------------- Autorización médica
-
-
+# Autorización médica
 def _authorization(service=ServiceType.FISIOTERAPIA) -> PatientAuthorization:
     return PatientAuthorization.grant(_appointment(appointment_id=5), service, datetime(2026, 3, 2, 9, 0))
 
@@ -240,9 +233,7 @@ def test_general_consultation_never_requires_authorization():
     MedicinaGeneralValidator(Authorizations(None), CLOCK).validate(_appointment(), [])
 
 
-# ---------------------------------------------------------------- Conflicto de horario
-
-
+# Conflicto de horario
 def test_conflict_validator_lets_a_rescheduled_appointment_keep_its_slot():
     existing = [_appointment(appointment_id=9, status=AppointmentStatus.REAGENDADA)]
 

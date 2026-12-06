@@ -1,0 +1,36 @@
+@startuml
+!pragma layout smetana
+title Diseño de despliegue en la nube (propuesto) - Netlify, Render y Neon
+
+actor "Pacientes y personal" as Usuarios
+node "GitHub" as GH {
+  artifact "Repositorio\npiedrazul-monolitic" as Repo
+  node "GitHub Actions\n(Calidad + desplegar)" as Actions
+}
+cloud "Netlify (plan gratuito)" {
+  node "frontend Angular\npiedrazul.netlify.app" as Front
+}
+cloud "Render" {
+  node "backend FastAPI (Docker)\npiedrazul-backend.onrender.com\nplan gratuito" as Back
+  node "Keycloak (Docker)\npiedrazul-keycloak.onrender.com\nplan Starter" as KC
+}
+cloud "Neon (plan gratuito)" {
+  database "PostgreSQL\nbases piedrazul y keycloak" as PG
+}
+
+Usuarios --> Front : HTTPS
+Usuarios --> Back : HTTPS /api/v1
+Back --> KC : HTTPS inicio de sesión\ny validación de tokens
+Back --> PG : SQL con TLS
+KC --> PG : SQL con TLS
+Repo --> Actions : push a main
+Actions --> Front : netlify deploy --prod
+Actions --> Back : deploy hook
+
+legend bottom right
+Propuesta, aún no desplegada. HTTPS y certificados
+los ponen Netlify y Render. Los secretos (base de datos,
+Keycloak) van como variables de entorno en Render y
+como secrets en GitHub. Costo: USD 7 al mes (Keycloak).
+endlegend
+@enduml

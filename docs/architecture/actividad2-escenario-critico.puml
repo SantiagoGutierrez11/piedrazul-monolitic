@@ -1,53 +1,39 @@
-@startuml EscenarioCriticoAgendarCita
-title Vista de Escenarios (+1) — Escenario crítico: "Paciente agenda una cita médica"\nFlujo normal y flujo alternativo (horario no disponible)
-
+@startuml
+title Vista de Escenarios (+1) - Escenario crítico: "Paciente agenda una cita médica"\nFlujo normal y flujos alternativos
 actor "Paciente" as P
 participant "Frontend Angular\n(asistente de agendamiento)" as UI
 participant "Módulo Appointment\n(plantilla + validadores)" as APP
 participant "Módulo Medical Staff\n(disponibilidad)" as MS
-participant "Módulo Configuration\n(horario del profesional)" as CFG
 database "PostgreSQL" as BD
 
 P -> UI : Abre "Agendar Cita"
 UI -> APP : GET /api/v1/appointments/me/options
 APP --> UI : Servicios habilitados, autorización vigente y cita activa
-
-P -> UI : Paso 1: elige el servicio
-UI -> MS : GET /api/v1/medical/doctors/available?specialty=
-MS --> UI : Profesionales con su próxima fecha libre
-
-P -> UI : Paso 2: elige el profesional
+P -> UI : Elige servicio y profesional
 UI -> MS : GET /api/v1/medical/availability/calendar?doctor_id=
-MS -> CFG : Ventana de agendamiento y horario semanal
-MS -> APP : Horas ya ocupadas (AppointmentDirectory)
-MS --> UI : Días con cupos (sin festivos ni días sin atención)
-
-P -> UI : Paso 3: elige el día
+MS --> UI : Días con cupo según el horario del profesional
+P -> UI : Elige el día
 UI -> MS : GET /api/v1/medical/availability?doctor_id=&date=
 MS --> UI : Franjas del día, marcando las ocupadas
 
 group Flujo normal
-  P -> UI : Paso 4: elige una franja libre y confirma
+  P -> UI : Elige una franja libre y confirma
   UI -> APP : POST /api/v1/appointments/autonomous
-  APP -> APP : Cadena de validaciones: datos, festivo, profesional\nactivo y de la especialidad, una cita activa, ventana,\nhorario del profesional, autorización médica y conflicto
-  APP -> BD : INSERT de la cita (estado AGENDADA)
+  APP -> APP : Cadena de validadores: datos,\nprofesional, especialidad, una cita activa, ventana,\nhorario, autorización médica y conflicto
+  APP -> BD : INSERT de la cita (AGENDADA)
   BD --> APP : Cita registrada
-  APP --> UI : 201 Created con los datos de la cita
-  UI --> P : "¡Cita Agendada Exitosamente!" con el resumen
+  APP -> APP : _after_save: consume la autorización si aplica\ny publica appointment.scheduled
+  APP --> UI : 201 Created
+  UI --> P : "¡Cita agendada!" con el resumen
 end
 
-group Flujo alternativo: horario no disponible
-  P -> UI : Confirma una franja que otro paciente acaba de reservar
+group Alternativo: horario tomado por otro paciente
   UI -> APP : POST /api/v1/appointments/autonomous
-  APP -> APP : ConflictValidator (o la restricción única al hacer INSERT)
+  APP -> BD : INSERT de la cita
+  BD --> APP : Viola el índice único de franja activa
   APP --> UI : 409 "Ese horario ya no está disponible"
-  UI -> MS : Recarga calendario y franjas del día
-  UI --> P : Vuelve al paso 3 con el mensaje y la disponibilidad actualizada
+  UI -> MS : Recarga el calendario y las franjas
+  UI --> P : Vuelve a elegir el día con el mensaje
 end
-
-note over APP
-  El paciente sale del token, no del cuerpo de la
-  petición. Si una validación falla, no se guarda nada.
-end note
 
 @enduml

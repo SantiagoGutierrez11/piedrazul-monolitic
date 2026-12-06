@@ -1,68 +1,68 @@
-@startuml CasosDeUsoPiedrazul
-title Vista de Escenarios (+1) — Diagrama de Casos de Uso (Modelo 4+1)
-
+@startuml
+!pragma layout smetana
+title Vista de Escenarios (+1) - Diagrama de Casos de Uso (Modelo 4+1)
 left to right direction
 skinparam packageStyle rectangle
 skinparam actorStyle awesome
 
 actor "Paciente" as Paciente
-actor "Agendador" as Agendador
+actor "Personal de Piedrazul" as Personal
 actor "Médico / Terapista" as Medico
+actor "Agendador" as Agendador
 actor "Administrador" as Admin
 
+Medico --|> Personal
+Agendador --|> Personal
+Admin --|> Personal
+
 rectangle "Sistema de Agendamiento Piedrazul" {
+  usecase "Crear cuenta\nde paciente" as UC1
+  usecase "Agendar cita\nde manera autónoma" as UC2
+  usecase "Consultar franjas\ndisponibles" as UC3
+  usecase "Consultar mis citas" as UC4
+  usecase "Cancelar mi cita\n(con motivo)" as UC5
 
-  usecase "Registrar paciente" as UC1
-  usecase "Iniciar sesión" as UC2
-  usecase "Agendar cita de\nmanera autónoma" as UC3
-  usecase "Agendar cita manual" as UC4
-  usecase "Consultar franjas\ndisponibles" as UC5
   usecase "Consultar agenda\nmédica" as UC6
-  usecase "Cancelar cita" as UC7
-  usecase "Configurar parámetros\ndel sistema" as UC8
-  usecase "Configurar disponibilidad\ndel profesional" as UC9
-  usecase "Registrar atención\nde la cita" as UC10
-  usecase "Autorizar servicio\nespecializado" as UC11
+  usecase "Exportar agenda\na CSV" as UC7
+  usecase "Consultar historial\npor cédula" as UC8
+  usecase "Consultar próximas\ncitas" as UC9
+  usecase "Ver reporte mensual\nde citas" as UC10
 
-  UC3 ..> UC5 : <<include>>
-  UC4 ..> UC5 : <<include>>
-  UC9 ..> UC8 : <<extend>>
-  UC11 ..> UC10 : <<extend>>
+  usecase "Registrar atención\nde la cita" as UC11
+  usecase "Autorizar servicio\nespecializado" as UC15
+  usecase "Cancelar la cita\nde un paciente" as UC12
+  usecase "Ver panel\nde citas" as UC13
+  usecase "Configurar ventana\ny horarios" as UC14
+
+  UC2 ..> UC3 : <<include>>
+  UC15 ..> UC11 : <<extend>>
 }
 
 Paciente --> UC1
 Paciente --> UC2
-Paciente --> UC3
-Paciente --> UC6
-Paciente --> UC7
+Paciente --> UC4
+Paciente --> UC5
 
-Agendador --> UC2
-Agendador --> UC4
-Agendador --> UC6
+Personal --> UC6
+Personal --> UC7
+Personal --> UC8
+Personal --> UC9
+Personal --> UC10
 
-Medico --> UC2
-Medico --> UC6
-Medico --> UC10
+Medico --> UC11
+Agendador --> UC12
+Agendador --> UC13
+Admin --> UC12
+Admin --> UC13
+Admin --> UC14
 
-Admin --> UC2
-Admin --> UC8
-Admin --> UC9
-
-note bottom of UC3
-  Caso de uso crítico del corte.
-  Su flujo normal y alternativo se
-  detalla en actividad2-escenario-critico.puml.
-end note
-
-note bottom of UC11
-  Sin esta autorización el paciente solo
-  puede agendar Consulta General.
-end note
-
-note right of UC4
-  Pendiente: el registro manual de
-  citas por el agendador es de la
-  siguiente iteración.
-end note
-
+legend right
+  Todos los actores inician sesión con Keycloak antes de usar
+  el sistema; por eso el inicio de sesión no es un caso de uso.
+  "Personal de Piedrazul" agrupa lo que comparten el médico,
+  el agendador y el administrador.
+  Al registrar la atención, el médico puede autorizar un servicio
+  especializado (fisioterapia, quiropraxia o terapia neural); es
+  opcional, por eso se modela como extensión.
+endlegend
 @enduml

@@ -24,6 +24,9 @@ services:
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
       KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      # /health y /metrics en el puerto 9000, solo dentro de la red de Docker (los lee Alloy).
+      KC_HEALTH_ENABLED: "true"
+      KC_METRICS_ENABLED: "true"
     ports:
       - "8080:8080"
     volumes:
@@ -35,6 +38,9 @@ services:
       DATABASE_URL: postgresql+psycopg2://postgres:postgres@db:5432/piedrazul
       CORS_ORIGINS: '["http://localhost:4200"]'
       KEYCLOAK_URL: http://keycloak:8080
+      # Métricas, trazas y logs por OTLP hacia Alloy (solo llegan con el perfil "monitoreo").
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://alloy:4318
+      OTEL_SERVICE_NAME: backend
     ports:
       - "8000:8000"
     depends_on:
@@ -65,5 +71,71 @@ services:
       E2E_KEYCLOAK_URL: http://keycloak:8080
       E2E_FRONTEND_URL: http://frontend
 
+  # Monitoreo. No arranca con `docker compose up`: se levanta con
+  # `docker compose --profile monitoreo up -d`; ver docs/monitoreo/monitoreo.md.
+  # Alloy recibe y reparte: OTLP del backend (4317 gRPC, 4318 HTTP), métricas de Keycloak y logs de
+  # Docker. Las métricas van a Prometheus, las trazas a Tempo y los logs a Loki.
+  alloy:
+    profiles: ["monitoreo"]
+    image: grafana/alloy:v1.22.0
+    command: run --server.http.listen-addr=0.0.0.0:12345 --storage.path=/var/lib/alloy/data /etc/alloy/config.alloy
+    environment:
+      # Solo se leen los logs de este proyecto, no los de otros contenedores de la máquina.
+      PROYECTO: ${COMPOSE_PROJECT_NAME}
+    volumes:
+      - ./monitoreo/alloy.alloy:/etc/alloy/config.alloy:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    ports:
+      - "4317:4317"
+      - "4318:4318"
+      - "12345:12345" # interfaz de Alloy: muestra el recorrido de cada señal
+    depends_on:
+      - prometheus
+      - tempo
+      - loki
+
+  prometheus:
+    profiles: ["monitoreo"]
+    image: prom/prometheus:v3.16.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --web.enable-remote-write-receiver
+    volumes:
+      - ./monitoreo/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "9090:9090"
+
+  tempo:
+    profiles: ["monitoreo"]
+    image: grafana/tempo:2.10.10
+    command: -config.file=/etc/tempo.yaml
+    volumes:
+      - ./monitoreo/tempo.yaml:/etc/tempo.yaml:ro
+      - tempo_data:/var/tempo
+    ports:
+      - "3200:3200"
+
+  loki:
+    profiles: ["monitoreo"]
+    image: grafana/loki:3.7.10
+    ports:
+      - "3100:3100"
+
+  grafana:
+    profiles: ["monitoreo"]
+    image: grafana/grafana:13.3.1
+    environment:
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/piedrazul.json
+    volumes:
+      - ./monitoreo/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoreo/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "3000:3000"
+    depends_on:
+      - prometheus
+      - tempo
+      - loki
+
 volumes:
   piedrazul_db:
+  tempo_data:

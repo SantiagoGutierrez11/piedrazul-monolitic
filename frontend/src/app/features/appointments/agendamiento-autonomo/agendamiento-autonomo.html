@@ -1,6 +1,6 @@
 <div class="agendar">
   @if (citaAgendada(); as cita) {
-    <!-- ================= Cita agendada ================= -->
+    <!-- Cita agendada -->
     <section class="exito" aria-live="polite">
       <span class="exito__icono" aria-hidden="true">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
@@ -42,7 +42,7 @@
     @if (cargando()) {
       <p class="estado">Cargando opciones de agendamiento...</p>
     } @else if (opciones()?.activeAppointment; as activa) {
-      <!-- ================= Ya tiene una cita activa ================= -->
+      <!-- Ya tiene una cita activa -->
       <section class="card bloqueo" role="status">
         <h2>Ya tienes una cita agendada</h2>
         <p>
@@ -53,7 +53,7 @@
         <a class="boton" routerLink="/paciente/citas">Ver mis citas</a>
       </section>
     } @else if (opciones(); as opciones) {
-      <!-- ================= Indicador de pasos ================= -->
+      <!-- Indicador de pasos -->
       <ol class="pasos" aria-label="Pasos para agendar">
         @for (nombre of pasos; track nombre; let i = $index) {
           <li
@@ -76,7 +76,7 @@
       </ol>
 
       @switch (paso()) {
-        <!-- ================= Paso 1: especialidad ================= -->
+        <!-- Paso 1: especialidad -->
         @case (0) {
           <h2>Selecciona una especialidad</h2>
           @if (opciones.authorization; as autorizacion) {
@@ -144,7 +144,7 @@
           </div>
         }
 
-        <!-- ================= Paso 2: profesional ================= -->
+        <!-- Paso 2: profesional -->
         @case (1) {
           <h2>Profesionales disponibles — {{ servicio()?.label }}</h2>
           @if (profesionales(); as lista) {
@@ -182,7 +182,7 @@
           }
         }
 
-        <!-- ================= Paso 3: fecha y hora ================= -->
+        <!-- Paso 3: fecha y hora -->
         @case (2) {
           <h2>Selecciona fecha y hora</h2>
           <div class="fecha-hora">
@@ -307,7 +307,7 @@
           </div>
         }
 
-        <!-- ================= Paso 4: confirmación ================= -->
+        <!-- Paso 4: confirmación -->
         @case (3) {
           <h2>Confirma tu cita</h2>
           <div class="card resumen confirmacion">

@@ -8,20 +8,16 @@
     [attr.aria-label]="titulo()"
     preserveAspectRatio="xMidYMid meet"
   >
+    <text class="etiqueta-eje" x="0" [attr.y]="base / 2" dominant-baseline="middle">
+      {{ etiquetaEje() }}
+    </text>
+
     @for (marca of marcas(); track marca.valor) {
-      <line class="rejilla" [attr.x1]="izquierda" [attr.x2]="derecha" [attr.y1]="marca.y" [attr.y2]="marca.y" />
-      <text class="eje eje--y" [attr.x]="izquierda - 8" [attr.y]="marca.y + 4" text-anchor="end">
+      <line class="guia" [attr.x1]="izquierda" [attr.x2]="ancho" [attr.y1]="marca.y" [attr.y2]="marca.y" />
+      <text class="valor-eje" [attr.x]="izquierda - 10" [attr.y]="marca.y" text-anchor="end" dominant-baseline="middle">
         {{ marca.valor }}
       </text>
     }
-
-    <text
-      class="eje eje--titulo"
-      text-anchor="middle"
-      [attr.transform]="'translate(14 ' + (base / 2) + ') rotate(-90)'"
-    >
-      {{ etiquetaY() }}
-    </text>
 
     @for (grupo of grupos(); track grupo.categoria) {
       @for (barra of grupo.barras; track $index) {
@@ -37,12 +33,10 @@
           <title>{{ barra.titulo }}</title>
         </rect>
       }
-      <text class="eje eje--x" [attr.x]="grupo.centro" [attr.y]="base + 22" text-anchor="middle">
+      <text class="eje" [attr.x]="grupo.centro" [attr.y]="base + 24" text-anchor="middle">
         {{ grupo.categoria }}
       </text>
     }
-
-    <line class="linea-base" [attr.x1]="izquierda" [attr.x2]="derecha" [attr.y1]="base" [attr.y2]="base" />
   </svg>
 
   <ul class="leyenda">
@@ -50,30 +44,4 @@
       <li><span class="leyenda__color" [style.background]="item.color"></span>{{ item.nombre }}</li>
     }
   </ul>
-
-  <div class="solo-lectores">
-  <table>
-    <caption>
-      {{ titulo() }}
-    </caption>
-    <thead>
-      <tr>
-        <th scope="col">Mes</th>
-        @for (item of leyenda(); track item.nombre) {
-          <th scope="col">{{ item.nombre }}</th>
-        }
-      </tr>
-    </thead>
-    <tbody>
-      @for (grupo of grupos(); track grupo.categoria) {
-        <tr>
-          <th scope="row">{{ grupo.categoria }}</th>
-          @for (barra of grupo.barras; track $index) {
-            <td>{{ barra.valor }}</td>
-          }
-        </tr>
-      }
-    </tbody>
-  </table>
-  </div>
 </figure>

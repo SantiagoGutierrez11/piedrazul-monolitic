@@ -1,10 +1,8 @@
 """
 Sesión y engine de SQLAlchemy compartidos por todos los módulos.
 
-Decisión de arquitectura (ver discusión de equipo): una sola instancia de base de
-datos, con un schema por módulo (appointment, configuration, medical_staff, ...)
-en lugar de una BD física por módulo como en los microservicios. Cada módulo solo
-debe tocar su propio schema desde su capa de infraestructura.
+Una sola base de datos con un schema por módulo. Cada módulo solo toca su propio schema,
+y solo desde su capa de infraestructura.
 """
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker, declarative_base

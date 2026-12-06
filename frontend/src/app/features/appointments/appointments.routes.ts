@@ -11,7 +11,7 @@ import { ROLES_HISTORIAL } from './historial-paciente/historial-paciente.reglas'
 // Montado en app.routes.ts bajo /appointments (lazy-loaded).
 export const appointmentsRoutes: Routes = [
   { path: 'listar', component: ListarCitas, canActivate: [roleGuard(STAFF_ROLES)] },
-  
+
   { path: 'proximas', component: ProximasCitas, canActivate: [roleGuard(STAFF_ROLES)] },
   { path: 'reporte', component: ReporteMensual, canActivate: [roleGuard(STAFF_ROLES)] },
   {

@@ -1,0 +1,36 @@
+@startuml
+title Vista de Escenarios (+1) - "Paciente cancela su cita" (Sprint 3)
+actor "Paciente" as P
+participant "Frontend Angular\n(Mis Citas)" as UI
+participant "Módulo Appointment\n(CancelPatientAppointment)" as APP
+participant "Event Bus" as BUS
+participant "Monitoring" as MON
+database "PostgreSQL" as BD
+
+P -> UI : Abre "Mis Citas"
+UI -> APP : GET /api/v1/appointments/me
+APP --> UI : Citas con su estado
+UI --> P : "Cancelar cita" activo mientras no llegue la hora de la cita
+P -> UI : Pulsa "Cancelar cita"
+UI --> P : Ventana "¿Cancelar tu cita?" con el motivo obligatorio
+
+alt Motivo con menos de 10 caracteres
+  P -> UI : Pulsa "Sí, cancelar cita"
+  UI --> P : "Escribe el motivo de la cancelación (mínimo 10 caracteres)."
+else Motivo válido
+  P -> UI : Escribe el motivo y confirma
+  UI -> APP : PATCH /api/v1/appointments/me/{id}/cancel {reason}
+  APP -> APP : La cita es del paciente del token,\nno ha llegado su hora y el motivo es válido
+  APP -> BD : UPDATE estado = CANCELADA y motivo
+  BD --> APP : Cita actualizada (la franja queda libre)
+  APP -> BUS : publish("appointment.cancelled")
+  BUS -> MON : Cuenta el evento y lo deja en el log
+  APP --> UI : 200 con la cita cancelada
+  UI --> P : "Tu cita fue cancelada." y la franja queda libre
+end
+
+note over APP
+Si la hora de la cita ya pasó, el backend responde 400
+aunque alguien llame la API sin pasar por la pantalla.
+end note
+@enduml

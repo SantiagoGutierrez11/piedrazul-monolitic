@@ -47,8 +47,10 @@ class ConfigurationService:
     def _validate_schedules(schedules: list[DoctorScheduleConfiguration]) -> None:
         seen_days: set[int] = set()
         for schedule in schedules:
-            if not (1 <= schedule.day_of_week <= 7):
-                raise ValidationError("El día de la semana debe estar entre 1 (lunes) y 7 (domingo)")
+            if not (1 <= schedule.day_of_week <= 6):
+                raise ValidationError(
+                    "El día de la semana debe estar entre 1 (lunes) y 6 (sábado): los domingos no se atiende"
+                )
             if schedule.day_of_week in seen_days:
                 raise ValidationError("No puede haber dos franjas para el mismo día de la semana")
             seen_days.add(schedule.day_of_week)

@@ -1,64 +1,67 @@
 """
 Reglas de cancelación de una cita (HU: el paciente cancela para liberar el horario).
 
-El paciente solo puede cancelar con dos días de anticipación como mínimo y debe dejar la
+El paciente puede cancelar mientras no haya llegado la hora de su cita y debe dejar la
 justificación. El personal del centro cancela sin esa restricción.
 """
-from datetime import date, time, timedelta
+from datetime import date, datetime, time, timedelta
 
 import pytest
 
 from app.core.exceptions import ConflictError, ValidationError
 from app.modules.appointment.domain.entities import (
     MAX_CANCELLATION_REASON_LENGTH,
-    MIN_CANCELLATION_NOTICE_DAYS,
+    MIN_CANCELLATION_REASON_LENGTH,
     Appointment,
     AppointmentStatus,
     ServiceType,
 )
 
 TODAY = date(2026, 3, 10)
+NOW = datetime(2026, 3, 10, 8, 0)
 REASON = "Tengo un viaje de trabajo ese día"
 
 
-def _appointment(days_ahead: int = 5, status=AppointmentStatus.AGENDADA) -> Appointment:
+def _appointment(days_ahead: int = 5, status=AppointmentStatus.AGENDADA, start=time(9, 0)) -> Appointment:
     return Appointment(
         patient_id=1,
         doctor_id=1,
         doctor_name="Dra. Laura Muñoz",
         service_type=ServiceType.CONSULTA_GENERAL,
         date=TODAY + timedelta(days=days_ahead),
-        start_time=time(9, 0),
-        end_time=time(9, 30),
+        start_time=start,
+        end_time=time(start.hour, 30),
         reason="Control general",
         status=status,
         appointment_id=7,
     )
 
 
-def test_the_minimum_notice_is_two_days():
-    assert MIN_CANCELLATION_NOTICE_DAYS == 2
+# hora de la cita
+@pytest.mark.parametrize(
+    ("days_ahead", "start"),
+    [(0, time(9, 0)), (0, time(8, 1)), (1, time(7, 0)), (30, time(9, 0))],
+    ids=["hoy-mas-tarde", "hoy-un-minuto-despues", "manana", "en-un-mes"],
+)
+def test_a_patient_can_cancel_before_the_time_of_the_appointment(days_ahead, start):
+    appointment = _appointment(days_ahead, start=start)
 
-
-# ------------------------------------------------------------ anticipación
-
-
-@pytest.mark.parametrize("days_ahead", [2, 3, 30])
-def test_a_patient_can_cancel_with_two_days_of_notice_or_more(days_ahead):
-    appointment = _appointment(days_ahead)
-
-    appointment.cancel_by_patient(TODAY, REASON)
+    appointment.cancel_by_patient(NOW, REASON)
 
     assert appointment.status == AppointmentStatus.CANCELADA
     assert not appointment.is_active
 
 
-@pytest.mark.parametrize("days_ahead", [1, 0, -1])
-def test_a_patient_cannot_cancel_with_less_than_two_days_of_notice(days_ahead):
-    appointment = _appointment(days_ahead)
+@pytest.mark.parametrize(
+    ("days_ahead", "start"),
+    [(0, time(8, 0)), (0, time(7, 30)), (-1, time(9, 0))],
+    ids=["justo-a-la-hora", "hora-pasada", "ayer"],
+)
+def test_a_patient_cannot_cancel_once_the_time_of_the_appointment_arrived(days_ahead, start):
+    appointment = _appointment(days_ahead, start=start)
 
-    with pytest.raises(ValidationError, match="al menos 2 días de anticipación"):
-        appointment.cancel_by_patient(TODAY, REASON)
+    with pytest.raises(ValidationError, match="La hora de la cita ya pasó"):
+        appointment.cancel_by_patient(NOW, REASON)
 
     assert appointment.status == AppointmentStatus.AGENDADA
     assert appointment.cancellation_reason == ""
@@ -67,18 +70,16 @@ def test_a_patient_cannot_cancel_with_less_than_two_days_of_notice(days_ahead):
 def test_a_rescheduled_appointment_can_also_be_cancelled():
     appointment = _appointment(5, AppointmentStatus.REAGENDADA)
 
-    appointment.cancel_by_patient(TODAY, REASON)
+    appointment.cancel_by_patient(NOW, REASON)
 
     assert appointment.status == AppointmentStatus.CANCELADA
 
 
-# ----------------------------------------------------------- justificación
-
-
+# justificación
 def test_the_reason_is_kept_without_the_surrounding_spaces():
     appointment = _appointment()
 
-    appointment.cancel_by_patient(TODAY, f"   {REASON}  ")
+    appointment.cancel_by_patient(NOW, f"   {REASON}  ")
 
     assert appointment.cancellation_reason == REASON
 
@@ -88,49 +89,52 @@ def test_a_patient_must_leave_a_reason(reason):
     appointment = _appointment()
 
     with pytest.raises(ValidationError, match="motivo de la cancelación"):
-        appointment.cancel_by_patient(TODAY, reason)
+        appointment.cancel_by_patient(NOW, reason)
 
+    assert appointment.status == AppointmentStatus.AGENDADA
+
+
+def test_the_reason_needs_at_least_ten_characters_without_counting_spaces():
+    _appointment().cancel_by_patient(NOW, "a" * MIN_CANCELLATION_REASON_LENGTH)
+
+    appointment = _appointment()
+    with pytest.raises(ValidationError, match="al menos 10 caracteres"):
+        appointment.cancel_by_patient(NOW, "   Viaje    ")
     assert appointment.status == AppointmentStatus.AGENDADA
 
 
 def test_the_reason_can_have_the_maximum_length_but_not_one_more_character():
     longest = "a" * MAX_CANCELLATION_REASON_LENGTH
-    _appointment().cancel_by_patient(TODAY, longest)
+    _appointment().cancel_by_patient(NOW, longest)
 
     with pytest.raises(ValidationError, match="no puede superar"):
-        _appointment().cancel_by_patient(TODAY, longest + "a")
+        _appointment().cancel_by_patient(NOW, longest + "a")
 
 
-# ------------------------------------------------------------ estado previo
-
-
+# estado previo
 @pytest.mark.parametrize("status", [AppointmentStatus.CANCELADA, AppointmentStatus.ATENDIDA])
 def test_a_closed_appointment_cannot_be_cancelled_by_the_patient(status):
     with pytest.raises(ConflictError):
-        _appointment(5, status).cancel_by_patient(TODAY, REASON)
+        _appointment(5, status).cancel_by_patient(NOW, REASON)
 
 
-# ------------------------------------------------------- consulta previa
-
-
+# consulta previa
 @pytest.mark.parametrize(
-    ("days_ahead", "status", "expected"),
+    ("days_ahead", "start", "status", "expected"),
     [
-        (2, AppointmentStatus.AGENDADA, True),
-        (5, AppointmentStatus.REAGENDADA, True),
-        (1, AppointmentStatus.AGENDADA, False),
-        (0, AppointmentStatus.AGENDADA, False),
-        (5, AppointmentStatus.CANCELADA, False),
-        (5, AppointmentStatus.ATENDIDA, False),
+        (0, time(9, 0), AppointmentStatus.AGENDADA, True),
+        (5, time(9, 0), AppointmentStatus.REAGENDADA, True),
+        (0, time(8, 0), AppointmentStatus.AGENDADA, False),
+        (-1, time(9, 0), AppointmentStatus.AGENDADA, False),
+        (5, time(9, 0), AppointmentStatus.CANCELADA, False),
+        (5, time(9, 0), AppointmentStatus.ATENDIDA, False),
     ],
 )
-def test_can_be_cancelled_by_patient_tells_if_the_cancel_button_applies(days_ahead, status, expected):
-    assert _appointment(days_ahead, status).can_be_cancelled_by_patient(TODAY) is expected
+def test_can_be_cancelled_by_patient_tells_if_the_cancel_button_applies(days_ahead, start, status, expected):
+    assert _appointment(days_ahead, status, start).can_be_cancelled_by_patient(NOW) is expected
 
 
-# ------------------------------------------------------------- el personal
-
-
+# el personal
 def test_the_staff_can_cancel_an_appointment_of_today_without_a_reason():
     appointment = _appointment(0)
 

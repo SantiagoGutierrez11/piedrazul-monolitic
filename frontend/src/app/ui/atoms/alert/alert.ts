@@ -20,13 +20,15 @@ export type AlertTone = 'ok' | 'error' | 'aviso' | 'info';
       display: block;
       margin-top: 1rem;
       padding: 0.7rem 0.95rem;
+      border: 1px solid transparent;
       border-radius: var(--radius-sm);
       font-size: 0.9rem;
     }
 
     :host(.ok) {
-      color: var(--color-success);
+      color: #064e3b;
       background: var(--color-success-soft);
+      border-color: #6ee7b7;
     }
 
     :host(.error) {

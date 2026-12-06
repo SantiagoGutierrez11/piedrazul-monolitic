@@ -46,6 +46,18 @@ def test_doctor_schedule_rejects_inverted_hours(client):
     assert "anterior a la hora de fin" in response.json()["message"]
 
 
+def test_doctor_schedule_rejects_sundays(client):
+    payload = {
+        "schedules": [
+            {"dayOfWeek": 7, "startTime": "08:00:00", "endTime": "12:00:00", "intervalMinutes": 30}
+        ]
+    }
+    response = client.put("/api/v1/configuration/doctor/1/schedule", json=payload)
+
+    assert response.status_code == 400
+    assert "los domingos no se atiende" in response.json()["message"]
+
+
 def test_doctor_schedule_rejects_duplicated_day(client):
     payload = {
         "schedules": [

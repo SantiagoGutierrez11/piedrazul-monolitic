@@ -1,20 +1,19 @@
 """
-Template Method para el flujo de agendamiento.
+Template Method del agendamiento.
 
-execute() define el esqueleto fijo (buscar existentes, validar, asignar estado, guardar,
-publicar evento); el paso variable `_assign_status` lo define cada subclase concreta
-(ver manual_scheduling.py y autonomous_scheduling.py).
+`execute()` fija los pasos: validar, marcar la cita como agendada, guardar y publicar el evento.
+Lo que pasa justo después de guardar lo decide cada forma de agendar en `_after_save`.
 """
 from abc import ABC, abstractmethod
 
 from app.core.event_bus import publish
 from app.modules.appointment.domain.entities import Appointment
+from app.modules.appointment.domain.ports import AppointmentStore
 from app.modules.appointment.domain.validators.base import AppointmentValidator
-from app.modules.appointment.infrastructure.repository import AppointmentRepository
 
 
 class AppointmentSchedulingTemplate(ABC):
-    def __init__(self, repository: AppointmentRepository, validators: list[AppointmentValidator]):
+    def __init__(self, repository: AppointmentStore, validators: list[AppointmentValidator]):
         self._repository = repository
         self._validators = validators
 
@@ -25,11 +24,12 @@ class AppointmentSchedulingTemplate(ABC):
         for validator in self._validators:
             validator.validate(appointment, existing_on_date)
 
-        self._assign_status(appointment)
+        appointment.schedule()
         saved = self._repository.save(appointment)
+        self._after_save(saved)
         publish("appointment.scheduled", {"appointment_id": saved.appointment_id})
         return saved
 
     @abstractmethod
-    def _assign_status(self, appointment: Appointment) -> None:
+    def _after_save(self, appointment: Appointment) -> None:
         raise NotImplementedError

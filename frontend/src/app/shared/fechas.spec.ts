@@ -1,4 +1,4 @@
-import { aIso, fechaCompleta, fechaLarga, horaAmPm } from './fechas';
+import { aIso, fechaCompleta, fechaLarga, horaAmPm, sumarMinutos } from './fechas';
 
 describe('fechas', () => {
   it('writes dates the way patients read them', () => {
@@ -15,5 +15,10 @@ describe('fechas', () => {
 
   it('keeps the local calendar day', () => {
     expect(aIso(new Date(2026, 2, 9))).toBe('2026-03-09');
+  });
+
+  it('adds minutes to a time of day', () => {
+    expect(sumarMinutos('09:30', 30)).toBe('10:00');
+    expect(sumarMinutos('08:00', 45)).toBe('08:45');
   });
 });

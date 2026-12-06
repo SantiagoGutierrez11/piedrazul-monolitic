@@ -1,5 +1,4 @@
 """Acceso a datos del schema `appointment`."""
-from dataclasses import dataclass
 from datetime import date
 
 from sqlalchemy import func, select
@@ -13,17 +12,10 @@ from app.modules.appointment.domain.entities import (
     AppointmentStatus,
     ServiceType,
 )
+from app.modules.appointment.domain.ports import MonthlyCount
 from app.modules.appointment.infrastructure.models import AppointmentModel
 
-
-@dataclass(frozen=True)
-class MonthlyCount:
-    """Citas no canceladas de un profesional en un mes."""
-
-    doctor_id: int
-    doctor_name: str
-    month: int
-    count: int
+_ACTIVE_VALUES = [status.value for status in ACTIVE_STATUSES]
 
 
 class AppointmentRepository:
@@ -52,7 +44,7 @@ class AppointmentRepository:
             .select_from(AppointmentModel)
             .where(
                 AppointmentModel.date >= from_date,
-                AppointmentModel.status.in_([status.value for status in ACTIVE_STATUSES]),
+                AppointmentModel.status.in_(_ACTIVE_VALUES),
             )
         )
 
@@ -74,28 +66,24 @@ class AppointmentRepository:
             .where(
                 AppointmentModel.patient_id == patient_id,
                 AppointmentModel.date >= from_date,
-                AppointmentModel.status.in_([status.value for status in ACTIVE_STATUSES]),
+                AppointmentModel.status.in_(_ACTIVE_VALUES),
             )
             .order_by(AppointmentModel.date, AppointmentModel.start_time)
         ).all()
         return [self._to_entity(row) for row in rows]
 
-    
-    
-    
-    
     def find_active_between(
-            self, date_from: date, date_to: date, doctor_id: int | None = None
-        ) -> list[Appointment]:
-            query = select(AppointmentModel).where(
-                AppointmentModel.date >= date_from,
-                AppointmentModel.date <= date_to,
-                AppointmentModel.status.in_([status.value for status in ACTIVE_STATUSES]),
-            )
-            if doctor_id is not None:
-                query = query.where(AppointmentModel.doctor_id == doctor_id)
-            rows = self._db.scalars(query.order_by(AppointmentModel.date, AppointmentModel.start_time)).all()
-            return [self._to_entity(row) for row in rows]
+        self, date_from: date, date_to: date, doctor_id: int | None = None
+    ) -> list[Appointment]:
+        query = select(AppointmentModel).where(
+            AppointmentModel.date >= date_from,
+            AppointmentModel.date <= date_to,
+            AppointmentModel.status.in_(_ACTIVE_VALUES),
+        )
+        if doctor_id is not None:
+            query = query.where(AppointmentModel.doctor_id == doctor_id)
+        rows = self._db.scalars(query.order_by(AppointmentModel.date, AppointmentModel.start_time)).all()
+        return [self._to_entity(row) for row in rows]
 
     def count_by_month_and_doctor(self, year: int) -> list[MonthlyCount]:
         """Cantidad de citas del año por mes y profesional. Las canceladas no cuentan."""

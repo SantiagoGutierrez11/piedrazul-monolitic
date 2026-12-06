@@ -1,0 +1,11 @@
+# Frontend en Netlify: Add new site > Import an existing project y elegir este repositorio.
+[build]
+  base = "frontend"
+  command = "npm run build"
+  publish = "dist/frontend/browser"
+
+# Al recargar una ruta como /paciente/citas, Angular la resuelve (sin esto Netlify da 404).
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200

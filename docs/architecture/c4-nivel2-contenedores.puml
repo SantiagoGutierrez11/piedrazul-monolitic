@@ -1,47 +1,39 @@
 @startuml
+!pragma layout smetana
 !include <C4/C4_Container>
 LAYOUT_WITH_LEGEND()
 title Diagrama de Contenedores - Sistema Piedrazul (Monolito Modular)
 
 Person(paciente, "Paciente", "Agenda, consulta y cancela sus citas")
-Person(agendador, "Agendador", "Consulta la agenda de los profesionales")
-Person(medico, "Médico", "Consulta su agenda y registra la atención")
-Person(admin, "Administrador", "Gestiona la configuración del sistema")
+Person(personal, "Personal de Piedrazul", "Médico, agendador y administrador: agenda, historial, próximas citas, reporte mensual y configuración")
+Person(equipo, "Equipo de desarrollo", "Revisa la salud, las métricas y los logs del sistema")
 
 System_Boundary(piedrazul, "Sistema de Agendamiento Piedrazul") {
-
-  Container(frontend, "Frontend Web", "Angular 22 (standalone components)", "SPA: inicio de sesión, registro de pacientes, agendamiento autónomo, mis citas, listado de citas y configuración; muestra solo las opciones del rol del usuario")
-
-  Container(backend, "Backend API", "FastAPI (Python) - monolito modular", "Expone una única API REST (/api/v1/*). Internamente organiza los módulos appointment, configuration, medical_staff, patient e identity por capas (api/application/domain/infrastructure), comunicados entre sí por interfaces de Python y un event bus in-process (no por red)")
-
+  Container(frontend, "Frontend Web", "Angular 22 + nginx", "SPA: registro, agendamiento autónomo, mis citas con cancelación, paneles por rol, agenda con exportación a CSV, historial por cédula, próximas citas, reporte mensual y configuración")
+  Container(backend, "Backend API", "FastAPI (Python) - monolito modular", "Una sola API REST (/api/v1/*). Módulos appointment, configuration, medical_staff, patient e identity, comunicados por interfaces de Python y un event bus en memoria. Expone /health y /ready y envía métricas, trazas y logs por OTLP")
   ContainerDb(db, "Base de Datos", "PostgreSQL 16", "Una sola instancia, un schema por módulo")
-
-  Container(keycloak, "Proveedor de Identidad", "Keycloak 26", "Realm piedrazul: usuarios, roles (paciente, agendador, medico, administrador) y emisión de tokens")
+  Container(alloy, "Alloy", "grafana/alloy", "Recibe todas las señales y las reparte: métricas a Prometheus, trazas a Tempo y logs a Loki")
+  ContainerDb(prometheus, "Prometheus", "prom/prometheus", "Guarda las métricas")
+  ContainerDb(tempo, "Tempo", "grafana/tempo", "Guarda las trazas")
+  ContainerDb(loki, "Loki", "grafana/loki", "Guarda los logs JSON")
+  Container(grafana, "Grafana", "grafana/grafana", "Tablero Piedrazul - Monitoreo y Explore, que enlaza métricas, trazas y logs")
 }
-
-System_Ext(correo, "Servicio de Correo", "SMTP/API externo para recordatorios de citas (pendiente de integrar)")
+System_Ext(keycloak, "Proveedor de Identidad", "Keycloak 26 - realm piedrazul: usuarios, roles y emisión de tokens")
+System_Ext(correo, "Servicio de Correo", "SMTP/API externo para recordatorios (pendiente de integrar)")
 
 Rel(paciente, frontend, "Usa", "HTTPS")
-Rel(agendador, frontend, "Usa", "HTTPS")
-Rel(medico, frontend, "Usa", "HTTPS")
-Rel(admin, frontend, "Usa", "HTTPS")
-
-Rel(frontend, backend, "Consume API REST con el token del usuario", "HTTPS/JSON")
-
+Rel(personal, frontend, "Usa", "HTTPS")
+Rel(equipo, grafana, "Consulta el tablero", "HTTPS")
+Rel(frontend, backend, "Consume la API REST con el token del usuario", "HTTPS/JSON")
 Rel(backend, db, "Lee/Escribe (SQLAlchemy)", "SQL")
-Rel(backend, keycloak, "Autentica usuarios, crea cuentas de pacientes y obtiene las llaves para validar tokens", "HTTP/OpenID Connect")
+Rel(backend, keycloak, "Autentica, crea cuentas de pacientes y obtiene las llaves para validar tokens", "HTTP/OpenID Connect")
 Rel(backend, correo, "Enviará recordatorios", "SMTP/API")
-
-note right of backend
-  A diferencia de los microservicios originales,
-  aquí NO hay API Gateway ni contenedores
-  separados por módulo: todos corren en el
-  mismo proceso. La única interfaz REST
-  expuesta es la del backend hacia el frontend;
-  los módulos se comunican en memoria mediante
-  sus interfaces públicas (p. ej. medical_staff
-  consulta el horario a configuration) y
-  publican eventos en el event bus, sin HTTP.
-end note
-
+Rel(backend, alloy, "Métricas, trazas y logs", "OTLP")
+Rel(alloy, keycloak, "Lee métricas y logs", "HTTP / Docker")
+Rel(alloy, prometheus, "Métricas", "remote write")
+Rel(alloy, tempo, "Trazas", "OTLP")
+Rel(alloy, loki, "Logs", "OTLP / HTTP")
+Rel(grafana, prometheus, "Consulta métricas", "PromQL")
+Rel(grafana, tempo, "Consulta trazas", "TraceQL")
+Rel(grafana, loki, "Consulta logs", "LogQL")
 @enduml

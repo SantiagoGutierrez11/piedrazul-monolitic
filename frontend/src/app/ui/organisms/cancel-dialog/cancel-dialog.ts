@@ -26,26 +26,24 @@ import {
         <h2 id="cancelar-titulo">{{ titulo() }}</h2>
         <p id="cancelar-mensaje">{{ mensaje() }}</p>
 
-        <label for="motivo-cancelacion">
-          Motivo de la cancelación<span class="required">*</span>
-        </label>
+        <label for="motivo-cancelacion">{{ etiqueta() }}</label>
         <textarea
           #campo
           id="motivo-cancelacion"
-          rows="3"
-          placeholder="Cuéntanos por qué cancelas tu cita"
+          rows="4"
+          [placeholder]="ejemplo()"
           [class.invalid]="error()"
           [attr.maxlength]="maximo()"
           [attr.aria-invalid]="error() ? 'true' : null"
-          [attr.aria-describedby]="error() ? 'motivo-error' : null"
+          [attr.aria-describedby]="error() ? 'motivo-ayuda motivo-error' : 'motivo-ayuda'"
           [disabled]="ocupado()"
           [value]="motivo()"
           (input)="escribir($event)"
         ></textarea>
-        <div class="pie">
-          <span id="motivo-error" class="error" role="alert">{{ error() }}</span>
-          <span class="contador">{{ motivo().length }}/{{ maximo() }}</span>
-        </div>
+        <p id="motivo-ayuda" class="ayuda">
+          Mínimo {{ minimo() }} caracteres. Llevas {{ motivoLimpio().length }}.
+        </p>
+        <p id="motivo-error" class="error" role="alert">{{ error() }}</p>
 
         <div class="acciones">
           <button type="button" class="secondary" (click)="cancelar.emit()" [disabled]="ocupado()">
@@ -71,21 +69,30 @@ import {
 
     .dialogo {
       width: 100%;
-      max-width: 29rem;
-      padding: 1.75rem;
+      max-width: 28rem;
+      padding: 1.5rem;
       background: var(--color-surface);
       border-radius: var(--radius-lg);
-      box-shadow: 0 20px 45px rgba(15, 23, 42, 0.18);
+      box-shadow: 0 12px 32px rgba(15, 23, 42, 0.18);
     }
 
     h2 {
       margin: 0 0 0.6rem;
       font-size: 1.2rem;
+      font-weight: 600;
     }
 
-    p {
-      margin: 0 0 1.25rem;
-      color: var(--color-text-muted);
+    #cancelar-mensaje {
+      margin: 0 0 1.1rem;
+      font-size: 0.9rem;
+      line-height: 1.6;
+    }
+
+    label {
+      display: block;
+      margin-bottom: 0.45rem;
+      font-size: 0.88rem;
+      font-weight: 600;
     }
 
     textarea {
@@ -101,7 +108,7 @@ import {
       padding: 0.6rem 0.8rem;
 
       &::placeholder {
-        color: #9aa4b2;
+        color: #9ca3af;
       }
 
       &:focus {
@@ -116,39 +123,48 @@ import {
       }
 
       &.invalid {
-        border-color: var(--color-danger);
+        border-color: var(--color-danger-dark);
       }
     }
 
-    .pie {
-      display: flex;
-      justify-content: space-between;
-      gap: 1rem;
-      min-height: 1.4rem;
-      margin: 0.3rem 0 1.25rem;
-      font-size: 0.85rem;
+    .ayuda {
+      margin: 0.35rem 0 0;
+      font-size: 0.8rem;
+      color: var(--color-text-muted);
     }
 
     .error {
-      color: var(--color-danger);
-    }
+      margin: 0.5rem 0 0;
+      font-size: 0.85rem;
+      font-weight: 500;
+      color: var(--color-danger-dark);
 
-    .contador {
-      margin-left: auto;
-      color: var(--color-text-muted);
+      &:empty {
+        display: none;
+      }
     }
 
     .acciones {
       display: flex;
       justify-content: flex-end;
-      gap: 0.75rem;
+      gap: 0.6rem;
+      margin-top: 1.25rem;
+
+      button {
+        padding: 0.55rem 1rem;
+        font-size: 0.88rem;
+      }
+
+      .secondary {
+        border-color: var(--color-border);
+      }
     }
 
     .peligro {
-      background: var(--color-danger);
+      background: var(--color-danger-dark);
 
       &:hover:not(:disabled) {
-        background: #b91c1c;
+        background: #991b1b;
       }
     }
   `,
@@ -158,19 +174,25 @@ export class CancelDialog {
   readonly mensaje = input.required<string>();
   readonly textoConfirmar = input('Confirmar');
   readonly textoCancelar = input('Volver');
+  readonly etiqueta = input('¿Por qué cancelas la cita? (obligatorio)');
+  readonly ejemplo = input('Ejemplo: tengo un viaje ese día');
+  readonly minimo = input(1);
   readonly maximo = input(255);
   readonly ocupado = input(false);
 
-  /** Emite la justificación, sin espacios sobrantes, cuando ya hay una escrita. */
+  /** Emite la justificación, sin espacios sobrantes, cuando tiene el mínimo de caracteres. */
   readonly confirmar = output<string>();
   readonly cancelar = output<void>();
 
   protected readonly motivo = signal('');
   private readonly intentoConfirmar = signal(false);
-  private readonly motivoLimpio = computed(() => this.motivo().trim());
+  protected readonly motivoLimpio = computed(() => this.motivo().trim());
+  private readonly motivoValido = computed(() => this.motivoLimpio().length >= this.minimo());
 
   protected readonly error = computed(() =>
-    this.intentoConfirmar() && !this.motivoLimpio() ? 'Escribe el motivo de la cancelación.' : '',
+    this.intentoConfirmar() && !this.motivoValido()
+      ? `Escribe el motivo de la cancelación (mínimo ${this.minimo()} caracteres).`
+      : '',
   );
 
   private readonly campo = viewChild<ElementRef<HTMLTextAreaElement>>('campo');
@@ -185,7 +207,7 @@ export class CancelDialog {
 
   protected enviar(): void {
     this.intentoConfirmar.set(true);
-    if (this.motivoLimpio()) {
+    if (this.motivoValido()) {
       this.confirmar.emit(this.motivoLimpio());
     } else {
       this.campo()?.nativeElement.focus();

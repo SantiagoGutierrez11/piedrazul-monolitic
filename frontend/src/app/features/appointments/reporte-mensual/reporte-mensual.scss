@@ -1,21 +1,22 @@
-.stat__detalle {
-  font-size: 0.8rem;
-  color: var(--color-text-muted);
-}
-
 .filtros {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
-  gap: 1rem;
-  margin-bottom: 1.5rem;
+  gap: 1rem 1.25rem;
+  margin-bottom: 1.25rem;
   padding: 1rem 1.5rem;
 
   label {
     display: flex;
     flex-direction: column;
     gap: 0.35rem;
-    min-width: 12rem;
+    width: 9rem;
+    margin: 0;
+    font-weight: 600;
+  }
+
+  .tipo {
+    width: 13rem;
   }
 
   &__acciones {
@@ -25,6 +26,33 @@
   }
 }
 
+.stats {
+  margin-bottom: 1.25rem;
+
+  .detalle {
+    font-size: 0.85rem;
+    color: var(--color-text-muted);
+  }
+}
+
 .grafico {
-  padding: 1.5rem;
+  padding: 1.25rem 1.5rem 1rem;
+}
+
+.vacio {
+  padding: 2rem 1.5rem;
+  text-align: center;
+
+  p {
+    margin: 0;
+    font-size: 0.9rem;
+    color: var(--color-text-muted);
+  }
+
+  .vacio__titulo {
+    margin-bottom: 0.25rem;
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--color-text);
+  }
 }

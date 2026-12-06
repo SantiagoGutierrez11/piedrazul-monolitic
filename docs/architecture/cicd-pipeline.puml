@@ -1,0 +1,45 @@
+@startuml
+title Diseño CI/CD - Piedrazul\nCI implementado (workflow Calidad) y CD propuesto
+|Desarrollador|
+start
+:Trabaja en una rama feature/* o fix/*;
+:Abre un pull request hacia main;
+|GitHub Actions: CI (calidad.yml)|
+:Checkout y Node 22 con caché de npm;
+:bash verificar.sh;
+note right
+1. Levanta el sistema con docker compose
+2. Backend: unitarias, componente e
+   integración con cobertura mínima de 80 %
+3. Backend: sistema y aceptación (e2e)
+4. Frontend: Vitest con cobertura
+5. Playwright en Chromium
+end note
+:Publica los informes (htmlcov,
+coverage y playwright-report);
+if (¿Todo en verde?) then (no)
+  :Muestra los logs de docker compose;
+  |Desarrollador|
+  :Corrige y vuelve a subir cambios;
+  stop
+else (sí)
+endif
+|Desarrollador|
+:Revisión del compañero y merge a main;
+|GitHub Actions: CD (propuesto)|
+:Llama al deploy hook de Render:
+Render construye el backend con su Dockerfile;
+:Construye el frontend y lo publica
+en Netlify (netlify deploy --prod);
+:Prueba de humo: GET /ready y la página de inicio;
+if (¿Responde bien?) then (sí)
+  :Despliegue terminado;
+else (no)
+  :Rollback al despliegue anterior
+en Render y en Netlify;
+endif
+|Equipo|
+:Revisa el tablero de Grafana
+(errores 5xx, latencia y eventos de citas);
+stop
+@enduml

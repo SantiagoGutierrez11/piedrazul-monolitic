@@ -37,9 +37,7 @@ def _booking(**overrides) -> dict:
     return data
 
 
-# ---------------------------------------------------------------- Opciones de agendamiento
-
-
+# Opciones de agendamiento
 def test_new_patient_can_only_book_general_consultation(maria):
     body = maria.get("/api/v1/appointments/me/options").json()
 
@@ -62,9 +60,7 @@ def test_authorization_enables_the_authorized_service(maria, db_session):
     assert body["authorization"]["label"] == "Fisioterapia"
 
 
-# ---------------------------------------------------------------- Agendar
-
-
+# Agendar
 def test_patient_books_a_general_consultation(maria):
     response = maria.post(URL, json=_booking(reason="Dolor de cabeza frecuente"))
 
@@ -105,6 +101,7 @@ def test_slot_taken_by_another_patient_is_rejected(maria, db_session):
     "overrides, message",
     [
         ({"date": "2026-03-23"}, "festivos"),
+        ({"date": "2026-03-15"}, "domingos"),
         ({"date": "2026-04-07"}, "hasta 4 semana"),
         ({"date": "2026-03-14"}, "no atiende ese día"),
         ({"startTime": "07:30"}, "no atiende en ese horario"),
@@ -112,7 +109,7 @@ def test_slot_taken_by_another_patient_is_rejected(maria, db_session):
         ({"doctorId": PHYSIO}, "no presta el servicio de Consulta General"),
         ({"reason": "mal"}, "motivo"),
     ],
-    ids=["festivo", "fuera-de-ventana", "sabado", "antes-de-abrir", "fuera-de-intervalo", "otra-especialidad", "motivo-corto"],
+    ids=["festivo", "domingo", "fuera-de-ventana", "sabado", "antes-de-abrir", "fuera-de-intervalo", "otra-especialidad", "motivo-corto"],
 )
 def test_booking_rules(maria, overrides, message):
     response = maria.post(URL, json=_booking(**overrides))
@@ -159,9 +156,7 @@ def test_patient_account_without_profile_gets_not_found(client, db_session, cloc
     assert client.post(URL, json=_booking()).status_code == 404
 
 
-# ---------------------------------------------------------------- Mis citas y cancelación
-
-
+# Mis citas y cancelación
 def test_patient_lists_only_her_appointments(maria, db_session):
     book(db_session, CARLOS_ID, GENERAL, date(2026, 3, 11), time(8, 0))
     maria.post(URL, json=_booking())
@@ -184,14 +179,12 @@ def test_cancelling_frees_the_patient_to_book_again(maria):
 def test_patient_cannot_cancel_someone_elses_appointment(maria, db_session):
     other = book(db_session, CARLOS_ID, GENERAL, date(2026, 3, 13), time(8, 0))
 
-    response = maria.patch(f"/api/v1/appointments/me/{other.appointment_id}/cancel", json={"reason": "Viaje"})
+    response = maria.patch(f"/api/v1/appointments/me/{other.appointment_id}/cancel", json={"reason": "Viaje de trabajo"})
 
     assert response.status_code == 404
 
 
-# ---------------------------------------------------------------- Atención del médico
-
-
+# Atención del médico
 def test_doctor_attending_can_authorize_a_specialized_service(client, db_session, clock, login_as):
     create_clinic(db_session)
     appointment = book(db_session, CARLOS_ID, GENERAL, date(2026, 3, 9), time(9, 0))

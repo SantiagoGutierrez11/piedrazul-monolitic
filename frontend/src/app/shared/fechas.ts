@@ -24,6 +24,14 @@ export function hoyIso(): string {
   return aIso(new Date());
 }
 
+/** Fecha y hora local -> "2026-10-13T09:05". */
+export function ahoraIso(): string {
+  const ahora = new Date();
+  const hora = String(ahora.getHours()).padStart(2, '0');
+  const minutos = String(ahora.getMinutes()).padStart(2, '0');
+  return `${aIso(ahora)}T${hora}:${minutos}`;
+}
+
 /** "Martes 13 de octubre" */
 export function fechaLarga(iso: string): string {
   const fecha = aFecha(iso);
@@ -41,4 +49,11 @@ export function horaAmPm(hora: string): string {
   const sufijo = h < 12 ? 'a. m.' : 'p. m.';
   const hora12 = h % 12 === 0 ? 12 : h % 12;
   return `${hora12}:${String(m).padStart(2, '0')} ${sufijo}`;
+}
+
+/** "09:30" + 30 minutos -> "10:00" */
+export function sumarMinutos(hora: string, minutos: number): string {
+  const [h, m] = hora.split(':').map(Number);
+  const total = h * 60 + m + minutos;
+  return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
 }

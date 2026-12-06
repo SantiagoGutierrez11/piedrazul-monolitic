@@ -1,0 +1,12 @@
+skinparam classAttributeIconSize 0
+skinparam class {
+    BackgroundColor White
+    BorderColor #2C3E50
+    ArrowColor #2980B9
+}
+skinparam package {
+    BackgroundColor #F4F8FB
+    BorderColor #1168BD
+    FontColor #1168BD
+    FontStyle bold
+}

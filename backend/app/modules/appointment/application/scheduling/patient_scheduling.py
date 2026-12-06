@@ -10,12 +10,12 @@ from app.modules.appointment.application.scheduling.validation_chain import buil
 from app.modules.appointment.domain.builder.director import AppointmentDirector
 from app.modules.appointment.domain.entities import Appointment, ServiceType
 from app.modules.appointment.domain.ports import (
+    AppointmentStore,
     AuthorizationStore,
     DoctorLookup,
     PatientLookup,
     ScheduleLookup,
 )
-from app.modules.appointment.infrastructure.repository import AppointmentRepository
 from app.shared.clock import Clock
 from app.shared.holidays import ColombianHolidays
 
@@ -36,7 +36,7 @@ class PatientBooking:
 class SchedulePatientAppointment:
     def __init__(
         self,
-        repository: AppointmentRepository,
+        repository: AppointmentStore,
         patients: PatientLookup,
         doctors: DoctorLookup,
         schedules: ScheduleLookup,
@@ -73,30 +73,19 @@ class SchedulePatientAppointment:
             reason=booking.reason,
         )
 
-        scheduling = AutonomousAppointmentScheduling(
-            self._repository,
-            build_validation_chain(
-                appointments=self._repository,
-                doctors=self._doctors,
-                patients=self._patients,
-                schedules=self._schedules,
-                authorizations=self._authorizations,
-                clock=self._clock,
-                holidays=self._holidays,
-            ),
+        validators = build_validation_chain(
+            appointments=self._repository,
+            doctors=self._doctors,
+            patients=self._patients,
+            schedules=self._schedules,
+            authorizations=self._authorizations,
+            clock=self._clock,
+            holidays=self._holidays,
         )
-        saved = scheduling.execute(appointment)
-        self._consume_authorization(saved)
-        return saved
-
-    def _consume_authorization(self, appointment: Appointment) -> None:
-        """La autorización médica se usa una sola vez: queda consumida con la cita especializada."""
-        if not appointment.service_type.requires_authorization:
-            return
-        authorization = self._authorizations.find_active(appointment.patient_id, self._clock.now())
-        if authorization is not None:
-            authorization.mark_used()
-            self._authorizations.save(authorization)
+        scheduling = AutonomousAppointmentScheduling(
+            self._repository, validators, self._authorizations, self._clock
+        )
+        return scheduling.execute(appointment)
 
 
 def _plus_minutes(start: time, minutes: int) -> time:

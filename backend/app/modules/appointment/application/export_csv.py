@@ -10,7 +10,6 @@ import re
 import unicodedata
 from dataclasses import dataclass
 from datetime import date
-from typing import Protocol
 
 from app.core.exceptions import ForbiddenError, NotFoundError
 from app.core.security import CurrentUser, Role
@@ -19,13 +18,9 @@ from app.modules.appointment.application.list_appointments import (
     ListAppointments,
 )
 from app.modules.appointment.domain.entities import AppointmentStatus
-from app.modules.medical_staff.application.directory import DoctorSummary
-
-# ---------------------------------------------------------------- Columnas (2.1)
+from app.modules.appointment.domain.ports import DoctorLookup
 
 COLUMNS = ("Hora", "Paciente", "Documento", "Teléfono", "Servicio", "Estado")
-
-# ---------------------------------------------------------------- Formato del archivo (2.2)
 
 # Punto y coma porque Excel en español (configuración regional de Colombia) usa la coma como
 # separador decimal y espera ";" como separador de columnas.
@@ -46,8 +41,6 @@ def filename(doctor_name: str, on_date: date) -> str:
     slug = re.sub(r"[^a-z0-9]+", "-", plain.lower()).strip("-") or "profesional"
     return f"citas_{slug}_{on_date.isoformat()}.csv"
 
-
-# ---------------------------------------------------------------- Quién exporta y qué citas (2.3)
 
 EXPORT_ROLES = (Role.MEDICO, Role.AGENDADOR, Role.ADMINISTRADOR)
 
@@ -98,17 +91,6 @@ def _safe_cell(value: str) -> str:
     if value.startswith(_FORMULA_PREFIXES) and not _PHONE.fullmatch(value):
         return f"'{value}"
     return value
-
-
-# ---------------------------------------------------------------- Caso de uso (3.1)
-
-
-class DoctorLookup(Protocol):
-    """Contrato que el módulo `medical_staff` expone para resolver al profesional."""
-
-    def find(self, doctor_id: int) -> DoctorSummary | None: ...
-
-    def find_id_by_user(self, user_id: str) -> int | None: ...
 
 
 @dataclass(frozen=True)

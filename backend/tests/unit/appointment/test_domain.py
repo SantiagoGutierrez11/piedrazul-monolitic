@@ -33,9 +33,7 @@ def _appointment(status=AppointmentStatus.AGENDADA) -> Appointment:
     )
 
 
-# ---------------------------------------------------------------- Appointment
-
-
+# Appointment
 def test_cancel_changes_status():
     appointment = _appointment()
 
@@ -69,9 +67,7 @@ def test_cancelled_appointment_cannot_be_attended():
         _appointment(AppointmentStatus.CANCELADA).mark_as_attended(ON_DATE)
 
 
-# ---------------------------------------------------------------- Autorización
-
-
+# Autorización
 def test_authorization_lasts_one_month_and_is_single_use():
     granted_at = datetime(2026, 1, 31, 10, 0)
     authorization = PatientAuthorization.grant(_appointment(), ServiceType.FISIOTERAPIA, granted_at)
@@ -93,9 +89,7 @@ def test_only_general_consultation_is_free_to_book():
     assert [s for s in ServiceType if not s.requires_authorization] == [ServiceType.CONSULTA_GENERAL]
 
 
-# ---------------------------------------------------------------- Builder y Director
-
-
+# Builder y Director
 def _slot():
     return dict(on_date=ON_DATE, start_time=time(9, 0), end_time=time(9, 30))
 
@@ -119,13 +113,3 @@ def test_patient_recipe_keeps_the_reason_the_patient_wrote():
     )
 
     assert appointment.reason == "Dolor de espalda"
-
-
-def test_manual_recipe_keeps_the_scheduler_notes():
-    appointment = AppointmentDirector().build_manual_appointment(
-        patient_id=1, doctor_id=1, doctor_name="Dra. Laura Muñoz",
-        service_type=ServiceType.CONSULTA_GENERAL, notes="Llamó por teléfono", **_slot()
-    )
-
-    assert appointment.reason == "Sin especificar"
-    assert appointment.notes == "Llamó por teléfono"

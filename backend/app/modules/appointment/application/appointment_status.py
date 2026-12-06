@@ -2,15 +2,14 @@
 from app.core.event_bus import publish
 from app.core.exceptions import NotFoundError
 from app.modules.appointment.domain.entities import Appointment, PatientAuthorization, ServiceType
-from app.modules.appointment.domain.ports import AuthorizationStore, PatientLookup
-from app.modules.appointment.infrastructure.repository import AppointmentRepository
+from app.modules.appointment.domain.ports import AppointmentStore, AuthorizationStore, PatientLookup
 from app.shared.clock import Clock
 
 
 class CancelPatientAppointment:
-    """El paciente cancela su propia cita: con dos días de anticipación y dejando la justificación."""
+    """El paciente cancela su propia cita antes de la hora de inicio, dejando la justificación."""
 
-    def __init__(self, repository: AppointmentRepository, patients: PatientLookup, clock: Clock):
+    def __init__(self, repository: AppointmentStore, patients: PatientLookup, clock: Clock):
         self._repository = repository
         self._patients = patients
         self._clock = clock
@@ -21,7 +20,7 @@ class CancelPatientAppointment:
         if appointment is None or appointment.patient_id != self._patients.find_id_by_user(user_id):
             raise NotFoundError("No se encontró la cita")
 
-        appointment.cancel_by_patient(self._clock.now().date(), reason)
+        appointment.cancel_by_patient(self._clock.now(), reason)
         saved = self._repository.save(appointment)
         publish("appointment.cancelled", {"appointment_id": saved.appointment_id})
         return saved
@@ -30,7 +29,7 @@ class CancelPatientAppointment:
 class CancelAppointment:
     """El personal del centro cancela una cita a nombre del paciente."""
 
-    def __init__(self, repository: AppointmentRepository):
+    def __init__(self, repository: AppointmentStore):
         self._repository = repository
 
     def execute(self, appointment_id: int, reason: str = "") -> Appointment:
@@ -47,7 +46,7 @@ class CancelAppointment:
 class AttendAppointment:
     """El médico marca la cita como atendida y, si corresponde, autoriza un servicio especializado."""
 
-    def __init__(self, repository: AppointmentRepository, authorizations: AuthorizationStore, clock: Clock):
+    def __init__(self, repository: AppointmentStore, authorizations: AuthorizationStore, clock: Clock):
         self._repository = repository
         self._authorizations = authorizations
         self._clock = clock

@@ -4,15 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { AvailableDoctor, DayAvailability, Slot } from '../../medical-staff/models/doctor.model';
 import { MedicalStaffService } from '../../medical-staff/services/medical-staff.service';
-import {
-  aFecha,
-  aIso,
-  fechaCompleta,
-  fechaLarga,
-  horaAmPm,
-  hoyIso,
-  MESES,
-} from '../../../shared/fechas';
+import { fechaCompleta, fechaLarga, horaAmPm, hoyIso, sumarMinutos } from '../../../shared/fechas';
 import { mensajeDeError } from '../../../shared/error-messages';
 import {
   Appointment,
@@ -23,6 +15,7 @@ import {
 } from '../models/appointment.model';
 import { AppointmentService } from '../services/appointment.service';
 import { Alert } from '../../../ui/atoms/alert/alert';
+import { celdasDelMes, DiaCalendario, moverMes, primerDiaDelMes, tituloDelMes } from './calendario';
 
 const DESCRIPCIONES: Record<ServiceType, string> = {
   CONSULTA_GENERAL:
@@ -31,14 +24,6 @@ const DESCRIPCIONES: Record<ServiceType, string> = {
   QUIROPRAXIA: 'Ajustes de columna y articulaciones para aliviar el dolor.',
   TERAPIA_NEURAL: 'Tratamiento del dolor y la inflamación con terapia neural.',
 };
-
-const HORARIO_OCUPADO = 'Ese horario ya no está disponible';
-
-interface DiaCalendario {
-  dia: number;
-  iso: string;
-  cupos: number | null; // null: el profesional no atiende o está fuera de la ventana
-}
 
 // Agendamiento autónomo del paciente en cuatro pasos: servicio -> profesional -> fecha y hora
 // -> confirmación. Las reglas (festivos, ventana, horario, autorización, cita activa...) las
@@ -95,26 +80,14 @@ export class AgendamientoAutonomo implements OnInit {
     }
   });
 
-  readonly tituloMes = computed(() => {
-    const mes = aFecha(this.mesVisible());
-    return `${capitalizar(MESES[mes.getMonth()])} ${mes.getFullYear()}`;
-  });
+  readonly tituloMes = computed(() => tituloDelMes(this.mesVisible()));
 
   readonly hayMesAnterior = computed(() => this.mesVisible() > primerDiaDelMes(hoyIso()));
   readonly hayMesSiguiente = computed(
     () => this.mesVisible() < primerDiaDelMes(this.ultimaFecha()),
   );
 
-  readonly celdas = computed<(DiaCalendario | null)[]>(() => {
-    const inicio = aFecha(this.mesVisible());
-    const diasDelMes = new Date(inicio.getFullYear(), inicio.getMonth() + 1, 0).getDate();
-    const celdas: (DiaCalendario | null)[] = Array(inicio.getDay()).fill(null);
-    for (let dia = 1; dia <= diasDelMes; dia++) {
-      const iso = aIso(new Date(inicio.getFullYear(), inicio.getMonth(), dia));
-      celdas.push({ dia, iso, cupos: this.cupos().get(iso) ?? null });
-    }
-    return celdas;
-  });
+  readonly celdas = computed(() => celdasDelMes(this.mesVisible(), this.cupos()));
 
   readonly horariosLibres = computed(
     () => this.disponibilidad()?.slots.filter((slot) => slot.available).length ?? 0,
@@ -123,19 +96,12 @@ export class AgendamientoAutonomo implements OnInit {
   readonly horaFin = computed(() => {
     const hora = this.hora();
     const intervalo = this.disponibilidad()?.intervalMinutes;
-    if (!hora || !intervalo) {
-      return '';
-    }
-    const [h, m] = hora.time.split(':').map(Number);
-    const fin = h * 60 + m + intervalo;
-    return `${String(Math.floor(fin / 60)).padStart(2, '0')}:${String(fin % 60).padStart(2, '0')}`;
+    return hora && intervalo ? sumarMinutos(hora.time, intervalo) : '';
   });
 
   ngOnInit(): void {
     this.cargarOpciones();
   }
-
-  // ---------------------------------------------------------------- Paso 1: servicio
 
   elegirServicio(opcion: ServiceOption): void {
     if (!opcion.allowed) {
@@ -146,8 +112,6 @@ export class AgendamientoAutonomo implements OnInit {
     this.profesionales.set(null);
     this.limpiarFecha();
   }
-
-  // ---------------------------------------------------------------- Paso 2: profesional
 
   elegirProfesional(doctor: AvailableDoctor): void {
     if (!doctor.nextAvailableDate) {
@@ -166,11 +130,8 @@ export class AgendamientoAutonomo implements OnInit {
       .join('');
   }
 
-  // ---------------------------------------------------------------- Paso 3: fecha y hora
-
   cambiarMes(delta: number): void {
-    const mes = aFecha(this.mesVisible());
-    this.mesVisible.set(aIso(new Date(mes.getFullYear(), mes.getMonth() + delta, 1)));
+    this.mesVisible.update((mes) => moverMes(mes, delta));
   }
 
   elegirFecha(dia: DiaCalendario): void {
@@ -196,8 +157,6 @@ export class AgendamientoAutonomo implements OnInit {
     this.listaAbierta.set(false);
   }
 
-  // ---------------------------------------------------------------- Navegación
-
   siguiente(): void {
     if (!this.puedeAvanzar()) {
       return;
@@ -218,8 +177,6 @@ export class AgendamientoAutonomo implements OnInit {
     this.listaAbierta.set(false);
     this.paso.update((paso) => Math.max(paso - 1, 0));
   }
-
-  // ---------------------------------------------------------------- Paso 4: confirmación
 
   confirmar(): void {
     const servicio = this.servicio();
@@ -247,9 +204,8 @@ export class AgendamientoAutonomo implements OnInit {
         },
         error: (response: HttpErrorResponse) => {
           this.enviando.set(false);
-          const mensaje = mensajeDelServidor(response);
-          this.error.set(mensaje);
-          if (mensaje.startsWith(HORARIO_OCUPADO)) {
+          this.error.set(mensajeDelServidor(response));
+          if (response.status === 409) {
             // Otra persona tomó la franja: se vuelve a elegir con la disponibilidad actualizada.
             this.hora.set(null);
             this.paso.set(2);
@@ -259,8 +215,6 @@ export class AgendamientoAutonomo implements OnInit {
         },
       });
   }
-
-  // ---------------------------------------------------------------- Carga de datos
 
   private cargarOpciones(): void {
     this.cargando.set(true);
@@ -327,14 +281,6 @@ export class AgendamientoAutonomo implements OnInit {
     this.disponibilidad.set(null);
     this.cupos.set(new Map());
   }
-}
-
-function primerDiaDelMes(iso: string): string {
-  return `${iso.slice(0, 7)}-01`;
-}
-
-function capitalizar(texto: string): string {
-  return texto.charAt(0).toUpperCase() + texto.slice(1);
 }
 
 function mensajeDelServidor(response: HttpErrorResponse): string {

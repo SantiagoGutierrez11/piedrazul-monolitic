@@ -2,7 +2,7 @@ import { Component, OnInit, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { CancelDialog } from '../../../ui/organisms/cancel-dialog/cancel-dialog';
 import { CitaItem } from '../../../ui/organisms/cita-item/cita-item';
-import { CitasDelPaciente } from '../citas-del-paciente';
+import { CitasDelPaciente } from '../citas-del-paciente.store';
 import { Alert } from '../../../ui/atoms/alert/alert';
 import { EmptyState } from '../../../ui/molecules/empty-state/empty-state';
 
@@ -14,10 +14,14 @@ import { EmptyState } from '../../../ui/molecules/empty-state/empty-state';
   template: `
     <div class="mis-citas">
       <h1>Mis Citas</h1>
-      <p class="subtitle">Consulta tus citas programadas y las que ya pasaron.</p>
+      <p class="subtitle">
+        Puedes cancelar una cita mientras no haya llegado su hora.
+      </p>
 
       @if (estado.aviso()) {
-        <app-alert tono="ok">{{ estado.aviso() }}</app-alert>
+        <app-alert tono="ok">
+          <strong>Tu cita fue cancelada.</strong> {{ estado.aviso() }}
+        </app-alert>
       }
       @if (estado.error()) {
         <app-alert tono="error">{{ estado.error() }}</app-alert>
@@ -62,6 +66,7 @@ import { EmptyState } from '../../../ui/molecules/empty-state/empty-state';
         [mensaje]="estado.mensajeCancelacion()"
         textoConfirmar="Sí, cancelar cita"
         textoCancelar="No, conservarla"
+        [minimo]="estado.minimoMotivo"
         [ocupado]="estado.cancelando()"
         (confirmar)="estado.confirmarCancelacion($event)"
         (cancelar)="estado.descartarCancelacion()"

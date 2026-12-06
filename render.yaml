@@ -1,0 +1,29 @@
+# Backend en Render (plan gratuito). En Render: New > Blueprint y elegir este repositorio.
+# Los valores con sync: false se escriben en Render al crear el servicio; no van en el repositorio.
+services:
+  - type: web
+    name: piedrazul-backend
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    plan: free
+    region: ohio
+    healthCheckPath: /health
+    autoDeploy: false
+    envVars:
+      - key: PORT
+        value: "8000"
+      - key: DATABASE_URL
+        sync: false
+      - key: CORS_ORIGINS
+        value: '["https://piedrazul.netlify.app"]'
+      - key: KEYCLOAK_URL
+        sync: false
+      - key: KEYCLOAK_CLIENT_SECRET
+        sync: false
+      - key: OTEL_SERVICE_NAME
+        value: piedrazul-backend
+      - key: OTEL_EXPORTER_OTLP_ENDPOINT
+        sync: false
+      - key: OTEL_EXPORTER_OTLP_HEADERS
+        sync: false

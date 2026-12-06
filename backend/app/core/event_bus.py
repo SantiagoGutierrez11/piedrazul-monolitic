@@ -1,21 +1,28 @@
 """
-Bus de eventos in-process.
+Bus de eventos en memoria (patrón Observer).
 
-Reemplaza a RabbitMQ entre microservicios: en el monolito modular, cuando
-`configuration` cambia el horario de un médico o la ventana de agendamiento,
-publica un evento aquí y los módulos interesados (p. ej. `medical_staff`,
-`appointment`) se suscriben, sin acoplarse por import directo ni por red.
+Un caso de uso publica lo que pasó, por ejemplo "appointment.scheduled", sin saber quién
+escucha. Hoy escucha el monitoreo (core/monitoring.py), que cuenta los eventos y los registra
+en el log; mañana podría escuchar, por ejemplo, un módulo de notificaciones.
 """
+import logging
 from collections import defaultdict
 from typing import Callable
 
-_subscribers: dict[str, list[Callable]] = defaultdict(list)
+Handler = Callable[[str, dict], None]
+
+logger = logging.getLogger(__name__)
+_subscribers: dict[str, list[Handler]] = defaultdict(list)
 
 
-def subscribe(event_name: str, handler: Callable) -> None:
+def subscribe(event_name: str, handler: Handler) -> None:
     _subscribers[event_name].append(handler)
 
 
 def publish(event_name: str, payload: dict) -> None:
     for handler in _subscribers[event_name]:
-        handler(payload)
+        try:
+            handler(event_name, payload)
+        except Exception:
+            # Lo que publicó el evento ya se guardó: un suscriptor con errores no debe tumbarlo.
+            logger.exception("Falló un suscriptor del evento %s", event_name)

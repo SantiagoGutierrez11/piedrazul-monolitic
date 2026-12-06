@@ -11,16 +11,10 @@ interface Barra {
   ancho: number;
   alto: number;
   color: string;
-  valor: number;
   titulo: string;
 }
 
-interface Marca {
-  valor: number;
-  y: number;
-}
-
-// Colores distinguibles entre sí (también para daltonismo); se reparten en orden entre las series.
+// Los tres primeros son los del prototipo (Figma); los demás se distinguen bien entre sí.
 export const COLORES_SERIES = [
   '#2563eb',
   '#f97316',
@@ -28,85 +22,81 @@ export const COLORES_SERIES = [
   '#7c3aed',
   '#dc2626',
   '#0891b2',
-  '#ca8a04',
   '#db2777',
+  '#ca8a04',
 ];
 
 const ANCHO = 900;
-const ALTO = 380;
-const MARGEN = { izquierda: 56, derecha: 16, arriba: 16, abajo: 40 };
-const MARCAS_DESEADAS = 5;
+const ALTO = 300;
+const IZQUIERDA = 80; // espacio para la etiqueta del eje y sus valores
+const ARRIBA = 12;
+const BASE = 262; // línea donde se apoyan las barras; debajo van las categorías
+const ALTURA_UTIL = BASE - ARRIBA;
+const BARRA_MAXIMA = 16;
 
-/** Paso "redondo" (1, 2, 5, 10, 20, 50...) para que el eje tenga unas cinco marcas enteras. */
-export function pasoDelEje(maximo: number): number {
-  const bruto = Math.max(1, maximo) / MARCAS_DESEADAS;
-  const potencia = 10 ** Math.floor(Math.log10(bruto));
-  const paso = [1, 2, 5, 10].map((m) => m * potencia).find((candidato) => candidato >= bruto)!;
-  return Math.max(1, Math.round(paso));
+const colorDe = (indice: number) => COLORES_SERIES[indice % COLORES_SERIES.length];
+
+/** Valores del eje vertical: de cero a un tope redondo, en tres o menos tramos. */
+export function marcasDelEje(maximo: number): number[] {
+  const pasos = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000];
+  const paso = pasos.find((p) => Math.ceil(maximo / p) <= 3) ?? Math.ceil(maximo / 3);
+  const tramos = Math.max(1, Math.ceil(maximo / paso));
+  return Array.from({ length: tramos + 1 }, (_, i) => i * paso);
 }
 
-/** Gráfico de barras agrupadas en SVG: una barra por serie dentro de cada categoría (Figura 6). */
+/** Gráfico de barras agrupadas en SVG: una barra por serie dentro de cada categoría. */
 @Component({
   selector: 'app-grouped-bar-chart',
   templateUrl: './grouped-bar-chart.html',
   styleUrl: './grouped-bar-chart.scss',
 })
 export class GroupedBarChart {
+  /** Título visible del gráfico; también lo leen los lectores de pantalla. */
   readonly titulo = input.required<string>();
   readonly categorias = input.required<string[]>();
   readonly series = input.required<SerieBarras[]>();
-  readonly etiquetaY = input('Cantidad');
+  readonly etiquetaEje = input('Cantidad');
 
   readonly ancho = ANCHO;
   readonly alto = ALTO;
-  readonly izquierda = MARGEN.izquierda;
-  readonly derecha = ANCHO - MARGEN.derecha;
-  readonly base = ALTO - MARGEN.abajo;
-  readonly colores = COLORES_SERIES;
+  readonly base = BASE;
+  readonly izquierda = IZQUIERDA;
 
   readonly leyenda = computed(() =>
-    this.series().map((serie, i) => ({
-      nombre: serie.nombre,
-      color: COLORES_SERIES[i % COLORES_SERIES.length],
-    })),
+    this.series().map((serie, i) => ({ nombre: serie.nombre, color: colorDe(i) })),
   );
 
-  readonly marcas = computed<Marca[]>(() => {
-    const maximo = Math.max(0, ...this.series().flatMap((serie) => serie.valores));
-    const paso = pasoDelEje(maximo);
-    const tope = Math.max(paso, Math.ceil(maximo / paso) * paso);
-    const alturaUtil = ALTO - MARGEN.arriba - MARGEN.abajo;
-    const marcas: Marca[] = [];
-    for (let valor = 0; valor <= tope; valor += paso) {
-      marcas.push({ valor, y: ALTO - MARGEN.abajo - (valor / tope) * alturaUtil });
-    }
-    return marcas;
+  readonly marcas = computed(() => {
+    const valores = marcasDelEje(Math.max(0, ...this.series().flatMap((serie) => serie.valores)));
+    const tope = valores[valores.length - 1];
+    return valores.map((valor) => ({ valor, y: BASE - (valor / tope) * ALTURA_UTIL }));
   });
 
+  // Las barras se miden contra el valor más alto del eje, como en el prototipo.
   readonly grupos = computed(() => {
     const categorias = this.categorias();
     const series = this.series();
-    const tope = this.marcas().at(-1)?.valor ?? 1;
-    const alturaUtil = ALTO - MARGEN.arriba - MARGEN.abajo;
-    const anchoGrupo = (ANCHO - MARGEN.izquierda - MARGEN.derecha) / Math.max(1, categorias.length);
-    const anchoBarra = (anchoGrupo * 0.78) / Math.max(1, series.length);
+    const marcas = this.marcas();
+    const tope = marcas[marcas.length - 1].valor;
+    const anchoGrupo = (ANCHO - IZQUIERDA) / Math.max(1, categorias.length);
+    const anchoBarra = Math.min(BARRA_MAXIMA, (anchoGrupo * 0.84) / Math.max(1, series.length));
 
     return categorias.map((categoria, c) => {
-      const inicio = MARGEN.izquierda + c * anchoGrupo + anchoGrupo * 0.11;
+      const centro = IZQUIERDA + (c + 0.5) * anchoGrupo;
+      const inicio = centro - (anchoBarra * series.length) / 2;
       const barras: Barra[] = series.map((serie, s) => {
         const valor = serie.valores[c] ?? 0;
-        const alto = (valor / tope) * alturaUtil;
+        const alto = (valor / tope) * ALTURA_UTIL;
         return {
           x: inicio + s * anchoBarra,
-          y: ALTO - MARGEN.abajo - alto,
-          ancho: Math.max(1, anchoBarra - 1),
+          y: BASE - alto,
+          ancho: Math.max(1, anchoBarra - 3),
           alto,
-          color: COLORES_SERIES[s % COLORES_SERIES.length],
-          valor,
+          color: colorDe(s),
           titulo: `${serie.nombre} · ${categoria}: ${valor} ${valor === 1 ? 'cita' : 'citas'}`,
         };
       });
-      return { categoria, centro: MARGEN.izquierda + c * anchoGrupo + anchoGrupo / 2, barras };
+      return { categoria, centro, barras };
     });
   });
 }

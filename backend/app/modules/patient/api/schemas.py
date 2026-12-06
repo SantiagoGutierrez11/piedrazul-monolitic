@@ -69,7 +69,7 @@ class RegisteredPatientResponse(CamelModel):
 
 
 class PatientMatchResponse(CamelModel):
-    """Paciente sugerido al buscar por cédula: solo lo necesario para reconocerlo (E7-HU1, 2.2)."""
+    """Paciente sugerido al buscar por cédula: solo lo necesario para reconocerlo."""
 
     patient_id: int
     full_name: str

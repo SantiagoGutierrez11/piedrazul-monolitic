@@ -9,7 +9,6 @@ from app.modules.appointment.domain.entities import AppointmentStatus
 from app.modules.patient.domain.entities import DocumentType
 from app.modules.patient.infrastructure.repository import PatientRepository
 from tests.scheduling_helpers import (
-    CARLOS_ID,
     CARLOS_USER,
     GENERAL,
     MARIA_ID,

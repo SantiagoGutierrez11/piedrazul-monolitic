@@ -8,9 +8,7 @@ def _bearer(token: str) -> dict:
     return {"Authorization": f"Bearer {token}"}
 
 
-# ---------------------------------------------------------------- Rutas protegidas
-
-
+# Rutas protegidas
 def test_request_without_token_is_rejected(real_tokens, client):
     response = client.get("/api/v1/medical/doctors")
 

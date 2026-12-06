@@ -31,11 +31,17 @@ def get_repository(db: Session = Depends(get_db)) -> DoctorRepository:
     return DoctorRepository(db)
 
 
+def get_schedules(db: Session = Depends(get_db)) -> ConfigurationDirectory:
+    return ConfigurationDirectory(ConfigurationRepository(db))
+
+
 def get_availability_service(
-    db: Session = Depends(get_db), clock: Clock = Depends(get_clock)
+    db: Session = Depends(get_db),
+    schedules: ConfigurationDirectory = Depends(get_schedules),
+    clock: Clock = Depends(get_clock),
 ) -> AvailabilityService:
     return AvailabilityService(
-        schedules=ConfigurationDirectory(ConfigurationRepository(db)),
+        schedules=schedules,
         occupancy=AppointmentDirectory(AppointmentRepository(db)),
         factory=StandardGeneratorFactory(),
         clock=clock,
@@ -79,9 +85,8 @@ def list_available_doctors(
 
 
 @router.get("/doctors/{doctor_id}/schedule", response_model=list[WorkingHoursResponse])
-def get_doctor_schedule(doctor_id: int, db: Session = Depends(get_db)):
-    hours = ConfigurationDirectory(ConfigurationRepository(db)).working_hours(doctor_id)
-    return [WorkingHoursResponse.model_validate(item) for item in hours]
+def get_doctor_schedule(doctor_id: int, schedules: ConfigurationDirectory = Depends(get_schedules)):
+    return [WorkingHoursResponse.model_validate(item) for item in schedules.working_hours(doctor_id)]
 
 
 @router.get("/availability", response_model=AvailabilityResponse)

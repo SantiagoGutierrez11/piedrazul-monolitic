@@ -9,7 +9,7 @@ from datetime import date, time
 from app.modules.appointment.domain.entities import Appointment, ServiceType
 
 
-class AppointmentBuilder: 
+class AppointmentBuilder:
     def __init__(self):
         self._patient_id = 0
         self._doctor_id = 0
