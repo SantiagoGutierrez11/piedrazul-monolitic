@@ -22,7 +22,7 @@ const proximas = (page: Page) =>
 async function cancelarProxima(page: Page) {
   await proximas(page).getByRole('button', { name: 'Cancelar' }).first().click();
   // La cancelación exige la justificación del paciente.
-  await page.getByLabel('Motivo de la cancelación').fill('Prueba E2E: libero el horario');
+  await page.getByLabel('¿Por qué cancelas la cita?').fill('Prueba E2E: libero el horario');
   await page.getByRole('button', { name: 'Sí, cancelar cita' }).click();
   await expect(page.getByText('Tu cita fue cancelada.')).toBeVisible();
 }

@@ -13,7 +13,7 @@ class SystemParameter:
 @dataclass
 class DoctorScheduleConfiguration:
     doctor_id: int
-    day_of_week: int  # 1 = Lunes ... 7 = Domingo
+    day_of_week: int  # 1 = Lunes ... 6 = Sábado (los domingos no se atiende)
     start_time: time
     end_time: time
     interval_minutes: int

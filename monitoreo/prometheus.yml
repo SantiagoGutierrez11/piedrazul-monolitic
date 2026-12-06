@@ -1,0 +1,4 @@
+# Prometheus no va a buscar métricas: Alloy se las envía (remote write) y él solo las guarda.
+# Ver --web.enable-remote-write-receiver en docker-compose.yml.
+global:
+  evaluation_interval: 15s

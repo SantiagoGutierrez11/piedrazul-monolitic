@@ -1,61 +1,44 @@
-@startuml DiagramaDeDespliegue
-title Vista Física — Diagrama de Despliegue (Modelo 4+1)
-skinparam componentStyle uml2
+@startuml
+!pragma layout smetana
+title Vista Física - Diagrama de Despliegue actual (Modelo 4+1)\ndocker compose
 
-' ==========================================
-' NODOS Y DISPOSITIVOS (Infraestructura)
-' ==========================================
-node "<<device>>\nDispositivo Cliente" as Cliente {
-  node "<<executionEnvironment>>\nNavegador Web" as Navegador {
-    artifact "Frontend App (Angular - Bundle JS/HTML)" as AngularApp <<artifact>>
+node "Dispositivo del usuario" {
+  node "Navegador web" as Navegador {
+    artifact "SPA Angular" as SPA
+  }
+}
+node "Servidor con Docker" as Host {
+  node "frontend\n(nginx)" as Nginx {
+    artifact "build de Angular" as Build
+  }
+  node "backend\n(Python 3.12 / Uvicorn)" as Backend {
+    artifact "FastAPI\n(monolito modular)" as Api
+  }
+  node "keycloak\n(Keycloak 26)" as KC {
+    artifact "realm piedrazul" as Realm
+  }
+  node "db\n(PostgreSQL 16)" as Db {
+    database "piedrazul\n(un schema por módulo)" as BD
+  }
+  node "perfil monitoreo" as Mon {
+    node "alloy\n:4317 / :4318" as Alloy
+    node "prometheus\n:9090" as Prom
+    node "tempo\n:3200" as Tempo
+    node "loki\n:3100" as Loki
+    node "grafana\n:3000" as Graf
   }
 }
 
-cloud "<<cloud>>\nCloud Provider" {
-  node "<<device>>\nServidor Web" as WebServer {
-    node "<<executionEnvironment>>\nnginx" as Nginx {
-      artifact "Build de producción de Angular" as AngularBuild <<artifact>>
-    }
-  }
-
-  node "<<device>>\nServidor de Aplicaciones Backend" as AppServer {
-    node "<<executionEnvironment>>\nPython 3.12 / Uvicorn" as PythonEnv {
-      artifact "FastAPI REST App (monolito modular)" as BackendApp <<artifact>>
-    }
-  }
-
-  node "<<device>>\nServidor de Identidad" as IdpServer {
-    node "<<executionEnvironment>>\nKeycloak 26" as KeycloakEnv {
-      artifact "Realm piedrazul (usuarios, roles)" as Realm <<artifact>>
-    }
-  }
-
-  node "<<device>>\nServidor de Base de Datos" as DBServer {
-    node "<<executionEnvironment>>\nPostgreSQL 16" as DBMS {
-      database "piedrazul (un schema por módulo)" as DB
-    }
-  }
-}
-
-cloud "<<external system>>\nServidor de Correo" as MailServer {
-  node "<<executionEnvironment>>\nMail Service API / SMTP" as Engine {
-    component "Servicio de Envíos Email\n(pendiente de integrar)" as MailComponent
-  }
-}
-
-' ==========================================
-' CONEXIONES Y PROTOCOLOS
-' ==========================================
-Navegador -- AngularBuild : HTTPS (descarga la SPA)
-AngularApp -- BackendApp : HTTPS / REST (JSON) + token Bearer
-BackendApp -- DB : SQLAlchemy + psycopg2 (Puerto 5432)
-BackendApp -- Realm : HTTP / OpenID Connect (Puerto 8080)
-BackendApp .. MailComponent : HTTPS / SMTPS (previsto)
-
-note bottom of AppServer
-  En desarrollo, los cuatro nodos del proveedor
-  corren como contenedores de docker-compose:
-  frontend (nginx), backend, keycloak y db.
-end note
-
+Navegador --> Nginx : HTTP :4200
+SPA --> Api : HTTP/JSON :8000\n+ token Bearer
+Api --> BD : SQL :5432
+Api --> Realm : OpenID Connect / JWKS
+Api --> Alloy : OTLP (métricas, trazas, logs)
+Alloy --> KC : /metrics :9000 y logs
+Alloy --> Prom : métricas
+Alloy --> Tempo : trazas
+Alloy --> Loki : logs
+Graf --> Prom
+Graf --> Tempo
+Graf --> Loki
 @enduml

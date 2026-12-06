@@ -96,16 +96,20 @@ describe('InicioPaciente', () => {
     http.expectOne(MIS_CITAS).flush([cita(2, dias(5), 'AGENDADA')]);
 
     pagina().querySelector<HTMLButtonElement>('.proxima .cancelar')!.click();
-    expect(pagina().querySelector('[role="alertdialog"]')!.textContent).toContain('quedará cancelada');
+    expect(pagina().querySelector('[role="alertdialog"]')!.textContent).toContain(
+      'Esta acción no se puede deshacer.',
+    );
 
     escribirMotivo('  Tengo un viaje de trabajo  ');
     confirmarCancelacion();
     const peticion = http.expectOne(`${API_BASE_URL}/appointments/me/2/cancel`);
     expect(peticion.request.body).toEqual({ reason: 'Tengo un viaje de trabajo' });
     peticion.flush(cita(2, dias(5), 'CANCELADA'));
-    http.expectOne(MIS_CITAS).flush([cita(2, dias(5), 'CANCELADA')]);
 
+    // La lista se actualiza en pantalla, sin volver a pedirla.
+    http.expectNone(MIS_CITAS);
     expect(pagina().textContent).toContain('Tu cita fue cancelada.');
+    expect(pagina().textContent).toContain('quedó libre para otro paciente.');
     expect(pagina().querySelector('[role="alertdialog"]')).toBeNull();
     expect(pagina().textContent).toContain('No tienes citas programadas');
   });
@@ -119,8 +123,19 @@ describe('InicioPaciente', () => {
 
     http.expectNone(`${API_BASE_URL}/appointments/me/2/cancel`);
     expect(pagina().querySelector('[role="alertdialog"]')!.textContent).toContain(
-      'Escribe el motivo de la cancelación.',
+      'Escribe el motivo de la cancelación (mínimo 10 caracteres).',
     );
+  });
+
+  it('asks for at least ten characters in the reason', () => {
+    http.expectOne(MIS_CITAS).flush([cita(2, dias(5), 'AGENDADA')]);
+    pagina().querySelector<HTMLButtonElement>('.proxima .cancelar')!.click();
+
+    escribirMotivo('Viaje');
+    confirmarCancelacion();
+
+    http.expectNone(`${API_BASE_URL}/appointments/me/2/cancel`);
+    expect(pagina().querySelector('[role="alertdialog"]')!.textContent).toContain('Llevas 5.');
   });
 
   it('shows the backend message when the cancellation is refused', () => {
@@ -132,26 +147,27 @@ describe('InicioPaciente', () => {
     http
       .expectOne(`${API_BASE_URL}/appointments/me/2/cancel`)
       .flush(
-        { message: 'Solo puedes cancelar una cita con al menos 2 días de anticipación' },
+        { message: 'La hora de la cita ya pasó; no se puede cancelar' },
         { status: 400, statusText: 'Bad Request' },
       );
 
     expect(pagina().querySelector('[role="alertdialog"]')).toBeNull();
-    expect(pagina().textContent).toContain('al menos 2 días de anticipación');
+    expect(pagina().textContent).toContain('La hora de la cita ya pasó');
   });
 
-  it('disables the cancel button when the next appointment is less than two days away', () => {
-    http.expectOne(MIS_CITAS).flush([cita(2, dias(1), 'AGENDADA')]);
+  it('disables the cancel button when the time of the appointment already passed', () => {
+    // Hoy a las 00:00: a cualquier hora en que corra la prueba, ya pasó.
+    http.expectOne(MIS_CITAS).flush([{ ...cita(2, dias(0), 'AGENDADA'), startTime: '00:00:00' }]);
 
     const boton = pagina().querySelector<HTMLButtonElement>('.proxima .cancelar')!;
     expect(boton.disabled).toBe(true);
     expect(pagina().querySelector('.proxima__nota')!.textContent).toContain(
-      'al menos 2 días de anticipación',
+      'La hora de esta cita ya pasó',
     );
   });
 
-  it('allows cancelling an appointment exactly two days away', () => {
-    http.expectOne(MIS_CITAS).flush([cita(2, dias(2), 'AGENDADA')]);
+  it('allows cancelling an appointment of tomorrow', () => {
+    http.expectOne(MIS_CITAS).flush([cita(2, dias(1), 'AGENDADA')]);
 
     expect(pagina().querySelector<HTMLButtonElement>('.proxima .cancelar')!.disabled).toBe(false);
     expect(pagina().querySelector('.proxima__nota')).toBeNull();

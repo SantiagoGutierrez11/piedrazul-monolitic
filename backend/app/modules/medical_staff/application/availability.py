@@ -97,7 +97,7 @@ class AvailabilityService:
         window: "_Window",
     ) -> DayAvailability:
         hours = weekly_hours.get(on_date.isoweekday())
-        if hours is None or not window.contains(on_date) or self._holidays.is_holiday(on_date):
+        if hours is None or not window.contains(on_date) or self._holidays.is_day_off(on_date):
             return DayAvailability(date=on_date, interval_minutes=None, slots=[])
 
         not_before = window.now.time() if on_date == window.today else None

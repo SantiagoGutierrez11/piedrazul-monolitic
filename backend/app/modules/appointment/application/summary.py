@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 
 from app.modules.appointment.domain.entities import AppointmentStatus
-from app.modules.appointment.infrastructure.repository import AppointmentRepository
+from app.modules.appointment.domain.ports import AppointmentStore
 from app.shared.clock import Clock
 
 
@@ -21,7 +21,7 @@ class AppointmentSummary:
 
 
 class AppointmentSummaryQuery:
-    def __init__(self, repository: AppointmentRepository, clock: Clock):
+    def __init__(self, repository: AppointmentStore, clock: Clock):
         self._repository = repository
         self._clock = clock
 

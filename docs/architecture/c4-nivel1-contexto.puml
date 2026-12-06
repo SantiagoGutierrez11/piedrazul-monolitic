@@ -1,24 +1,22 @@
 @startuml
+!pragma layout smetana
 !include <C4/C4_Context>
-
 LAYOUT_WITH_LEGEND()
-
 title Diagrama de Contexto - Sistema de Agendamiento de Citas Médicas Piedrazul (Monolito Modular)
 
-Person(paciente, "Paciente", "Crea su cuenta, agenda su cita de forma autónoma, consulta y cancela sus citas")
-Person(agendador, "Agendador", "Consulta la agenda de los profesionales; el registro manual de citas queda para la siguiente iteración")
-Person(medico, "Médico / Terapista", "Consulta su agenda, marca las citas atendidas y autoriza servicios especializados")
-Person(admin, "Administrador", "Configura la ventana de agendamiento y el horario de atención de cada profesional")
+Person(paciente, "Paciente", "Crea su cuenta, agenda su cita de forma autónoma, consulta sus citas y las cancela indicando el motivo")
+Person(agendador, "Agendador", "Consulta y exporta la agenda, busca el historial de un paciente por cédula, revisa las próximas citas, cancela citas y consulta el reporte mensual")
+Person(medico, "Médico / Terapista", "Consulta y exporta su agenda, consulta el historial de sus pacientes, marca las citas atendidas, autoriza servicios especializados y consulta el reporte mensual")
+Person(admin, "Administrador", "Configura la ventana de agendamiento y el horario de cada profesional, supervisa la agenda y consulta el reporte mensual")
 
-System(piedrazul, "Sistema de Agendamiento\nPiedrazul", "Monolito modular (Angular + FastAPI) con su base de datos PostgreSQL y su proveedor de identidad Keycloak; los módulos internos se comunican por interfaces de Python y un event bus en memoria")
-
+System(piedrazul, "Sistema de Agendamiento\nPiedrazul", "Monolito modular (Angular + FastAPI) con su base de datos PostgreSQL y su stack de monitoreo")
+System_Ext(keycloak, "Proveedor de Identidad\n(Keycloak)", "Keycloak 26: guarda los usuarios y sus roles (paciente, agendador, medico, administrador) y emite los tokens de acceso")
 System_Ext(correo, "Servicio de Correo", "Proveedor SMTP/API externo previsto para enviar recordatorios de citas (pendiente de integrar)")
 
-Rel(paciente, piedrazul, "Se registra, agenda, consulta y cancela citas", "HTTPS")
-Rel(agendador, piedrazul, "Consulta la agenda de un profesional por fecha", "HTTPS")
-Rel(medico, piedrazul, "Consulta su agenda y registra la atención", "HTTPS")
-Rel(admin, piedrazul, "Configura parámetros y horarios", "HTTPS")
-
+Rel(paciente, piedrazul, "Se registra, agenda, consulta y cancela sus citas", "HTTPS")
+Rel(agendador, piedrazul, "Consulta la agenda, el historial y el reporte; cancela citas; exporta a CSV", "HTTPS")
+Rel(medico, piedrazul, "Consulta su agenda, el historial y el reporte; registra la atención", "HTTPS")
+Rel(admin, piedrazul, "Configura horarios y parámetros; supervisa la agenda", "HTTPS")
+Rel(piedrazul, keycloak, "Autentica usuarios, crea las cuentas de los pacientes y valida los tokens", "HTTP / OpenID Connect")
 Rel(piedrazul, correo, "Enviará recordatorios de citas", "SMTP/API")
-
 @enduml

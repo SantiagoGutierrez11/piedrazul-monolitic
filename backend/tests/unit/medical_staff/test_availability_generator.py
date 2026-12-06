@@ -14,9 +14,7 @@ class Hours:
     interval_minutes: int
 
 
-# ---------------------------------------------------------------- Generador
-
-
+# Generador
 def test_factory_creates_the_standard_generator():
     assert isinstance(StandardGeneratorFactory().get_generator(), StandardAvailabilityGenerator)
 

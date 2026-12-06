@@ -1,53 +1,49 @@
-@startuml ComponentesPiedrazul
-title Vista de Desarrollo — Diagrama de Componentes (Modelo 4+1)
+@startuml
+!pragma layout smetana
+title Vista de Desarrollo - Diagrama de Componentes (Modelo 4+1)
 skinparam componentStyle rectangle
 
-actor "Cliente Angular (SPA)" as Cliente
-
-package "Backend - Monolito modular (FastAPI)" {
+package "frontend (Angular 22)" {
+  [features: appointments, configuration,\nmedical-staff, patient, auth] as Features
+  [ui: átomos, moléculas y organismos\n(Atomic Design)] as UI
+  [core: interceptores, guards y sesión] as FCore
+}
+package "backend (FastAPI, monolito modular)" {
   [Appointment] as Appointment
   [Medical Staff] as MedicalStaff
   [Configuration] as Configuration
   [Patient] as Patient
   [Identity] as Identity
-  [core (Event Bus, Security, DB Session)] as Core
-  [shared (festivos, reloj)] as Shared
+  [core: Event Bus, Security, DB,\nMonitoring, logs JSON] as Core
+  [shared: calendario y reloj] as Shared
 }
+package "monitoreo (configuración)" {
+  [alloy, prometheus, tempo y tablero de Grafana] as Mon
+}
+cloud "Keycloak" as Keycloak
+database "PostgreSQL\n(un schema por módulo)" as BD
 
-cloud "Keycloak\n(proveedor de identidad)" as Keycloak
-
-database "Base de datos\n(PostgreSQL, 1 schema por módulo)" as BD
-
-Cliente --> Appointment : HTTP / REST
-Cliente --> Patient : HTTP / REST
-Cliente --> Identity : HTTP / REST
-Cliente --> Configuration : HTTP / REST
-Cliente --> MedicalStaff : HTTP / REST
-
-Appointment ..> MedicalStaff : usa interfaz (valida profesional)
-Appointment ..> Patient : usa interfaz (resuelve paciente)
-Appointment ..> Configuration : usa interfaz (ventana y horario)
-MedicalStaff ..> Configuration : usa interfaz (horario configurado)
-MedicalStaff ..> Appointment : usa interfaz (horas ocupadas)
-Patient ..> Identity : usa interfaz (crea cuenta)
-Appointment ..> Shared : festivos y hora actual
-MedicalStaff ..> Shared : festivos y hora actual
-
-Appointment ..> Core : publica eventos de citas (agendada, cancelada, atendida)
-Configuration ..> Core : publica cambios de horario
+Features --> UI
+Features --> FCore
+FCore --> Appointment : HTTP / REST
+Appointment ..> MedicalStaff : interfaz
+Appointment ..> Patient : interfaz
+Appointment ..> Configuration : interfaz
+MedicalStaff ..> Configuration : interfaz
+MedicalStaff ..> Appointment : interfaz
+Patient ..> Identity : interfaz
+Appointment ..> Shared
+MedicalStaff ..> Shared
+Appointment ..> Core : publica eventos
+Configuration ..> Core : publica eventos
 Identity --> Keycloak : OpenID Connect
-Core --> Keycloak : llaves públicas (JWKS)
+Core --> BD
+Core ..> Mon : envía OTLP a Alloy
 
-Appointment --> BD
-MedicalStaff --> BD
-Configuration --> BD
-Patient --> BD
-
-note bottom of Core
-  Comunicación entre módulos vía
-  interfaces Python (imports directos)
-  y el Event Bus in-process,
-  no HTTP interno.
-end note
-
+legend bottom right
+Cada módulo del backend tiene sus capas api, application,
+domain e infrastructure. Entre módulos no hay HTTP: se usan
+interfaces de Python (Protocol) y el Event Bus en memoria.
+El frontend llama a todos los módulos por la misma API REST.
+endlegend
 @enduml

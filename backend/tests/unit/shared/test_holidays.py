@@ -27,3 +27,12 @@ def test_easter_based_holidays_change_every_year():
 
 def test_regular_weekday_is_not_a_holiday():
     assert not ColombianHolidays().is_holiday(date(2026, 3, 10))
+
+
+def test_sundays_and_holidays_are_days_off():
+    holidays = ColombianHolidays()
+
+    assert holidays.is_day_off(date(2026, 3, 15))  # domingo
+    assert holidays.is_day_off(date(2026, 3, 23))  # festivo de San José
+    assert not holidays.is_day_off(date(2026, 3, 14))  # sábado
+    assert not holidays.is_day_off(date(2026, 3, 10))

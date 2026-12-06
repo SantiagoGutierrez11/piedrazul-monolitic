@@ -35,8 +35,6 @@ class KeycloakIdentityProvider(IdentityProvider):
         self._service_token: str | None = None
         self._service_token_expires_at = 0.0
 
-    # ------------------------------------------------------------------ sesiones
-
     def authenticate(self, email: str, password: str) -> TokenSet:
         response = self._send(
             "POST",
@@ -62,8 +60,6 @@ class KeycloakIdentityProvider(IdentityProvider):
     def logout(self, refresh_token: str) -> None:
         # Si la sesión ya no existe en Keycloak no hay nada que cerrar: no se valida la respuesta.
         self._send("POST", self._logout_url, data={**self._client, "refresh_token": refresh_token})
-
-    # ------------------------------------------------------------------ usuarios
 
     def create_user(self, user: NewUser, role: Role) -> str:
         response = self._admin(
@@ -106,8 +102,6 @@ class KeycloakIdentityProvider(IdentityProvider):
         self._ensure_ok(
             self._admin("POST", f"/users/{user_id}/role-mappings/realm", json=[role_representation])
         )
-
-    # ------------------------------------------------------------------ HTTP
 
     def _admin(self, method: str, path: str, **kwargs) -> httpx.Response:
         """Llama a la API de administración con el token de la cuenta de servicio del backend."""

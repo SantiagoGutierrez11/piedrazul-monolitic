@@ -1,0 +1,111 @@
+@startuml
+!pragma layout smetana
+!include estilo-clases.iuml
+left to right direction
+title Diagrama de Clases - Nivel 4 (Código) - Módulo Appointment\nCancelación, atención, consultas y reporte mensual
+
+package "Módulo Appointment" {
+  class Appointment {
+    + status : AppointmentStatus
+    + cancellation_reason : str
+    + cancel(reason) : None
+    + can_be_cancelled_by_patient(today) : bool
+    + cancel_by_patient(today, reason) : None
+    + mark_as_attended(today) : None
+  }
+  class CancelPatientAppointment {
+    + execute(user_id, appointment_id, reason) : Appointment
+  }
+  class CancelAppointment {
+    + execute(appointment_id, reason) : Appointment
+  }
+  class AttendAppointment {
+    + execute(appointment_id, authorized_service) : Appointment
+  }
+  class MonthlyAppointmentsReport {
+    + execute(year) : MonthlyReport
+  }
+  class MonthlyReport <<dataclass>> {
+    + year : int
+    + doctors : list<DoctorMonthlyCounts>
+    + available_years : list<int>
+    + month_totals : list<int>
+    + total : int
+  }
+  class DoctorMonthlyCounts <<dataclass>> {
+    + doctor_id : int
+    + doctor_name : str
+    + counts : list<int>
+    + total : int
+  }
+  class ListAppointments {
+    + by_doctor_and_date(...) : list<AppointmentWithPatient>
+    + by_patient(patient_id) : list<AppointmentWithPatient>
+    + active_between(...) : list<AppointmentWithPatient>
+  }
+  class ExportAgendaCsv {
+    + execute(user, doctor_id, date) : CsvFile | None
+  }
+  class PatientHistoryQuery {
+    + execute(patient_id) : list<AppointmentWithPatient>
+  }
+  class UpcomingAppointmentsQuery {
+    + execute(user, weeks, doctor_id) : UpcomingAppointments
+  }
+  interface AppointmentStore <<Protocol>> {
+    + find_by_id(int) : Appointment | None
+    + count_by_month_and_doctor(year) : list<MonthlyCount>
+    + years_with_appointments() : list<int>
+    + save(Appointment) : Appointment
+  }
+  interface PatientLookup <<Protocol>> {
+    + find_id_by_user(user_id) : int | None
+    + find_summaries(ids) : dict<int, PatientInfo>
+  }
+  interface DoctorLookup <<Protocol>> {
+    + find(doctor_id) : DoctorInfo | None
+    + list_active() : list<DoctorInfo>
+  }
+  interface AuthorizationStore <<Protocol>> {
+    + save(PatientAuthorization) : PatientAuthorization
+  }
+}
+package "core y shared" {
+  class EventBus {
+    + publish(event_name, payload) : None
+  }
+  interface Clock <<Protocol>> {
+    + now() : datetime
+  }
+}
+
+CancelPatientAppointment --> AppointmentStore
+CancelPatientAppointment --> PatientLookup
+CancelPatientAppointment --> Clock
+CancelAppointment --> AppointmentStore
+AttendAppointment --> AppointmentStore
+AttendAppointment --> AuthorizationStore
+CancelPatientAppointment ..> Appointment : cancel_by_patient()
+CancelAppointment ..> Appointment : cancel()
+AttendAppointment ..> Appointment : mark_as_attended()
+CancelPatientAppointment ..> EventBus : appointment.cancelled
+CancelAppointment ..> EventBus : appointment.cancelled
+AttendAppointment ..> EventBus : appointment.attended
+MonthlyAppointmentsReport --> AppointmentStore
+MonthlyAppointmentsReport --> DoctorLookup
+MonthlyAppointmentsReport ..> MonthlyReport : crea
+MonthlyReport *-- "0..*" DoctorMonthlyCounts
+ListAppointments --> AppointmentStore
+ListAppointments --> PatientLookup
+ExportAgendaCsv --> ListAppointments
+PatientHistoryQuery --> ListAppointments
+UpcomingAppointmentsQuery --> ListAppointments
+
+legend bottom right
+- El paciente cancela antes de la hora de su cita y con un
+  motivo de mínimo 10 caracteres; el personal cancela sin
+  esa restricción. Una cita cancelada libera su horario.
+- MonthlyReport: una fila por profesional activo (o con citas
+  ese año) y 12 meses; no cuenta las citas canceladas.
+endlegend
+@enduml

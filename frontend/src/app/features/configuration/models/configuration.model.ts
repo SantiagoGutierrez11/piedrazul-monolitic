@@ -3,7 +3,7 @@ export interface GlobalConfiguration {
 }
 
 export interface DoctorScheduleItem {
-  dayOfWeek: number; // 1=Lunes ... 7=Domingo
+  dayOfWeek: number; // 1=Lunes ... 6=Sábado (los domingos no se atiende)
   startTime: string;
   endTime: string;
   intervalMinutes: number;

@@ -1,0 +1,43 @@
+@startuml
+!pragma layout smetana
+title Monitoreo - Piedrazul Monolito Modular
+left to right direction
+
+skinparam node {
+    BackgroundColor White
+    BorderColor #2C3E50
+}
+
+actor "Equipo de desarrollo" as team
+
+node "backend :8000" as backend {
+    artifact "FastAPI + SDK de\nOpenTelemetry" as api
+}
+node "keycloak :9000" as keycloak
+
+node "Alloy :4317 / :4318\nrecibe y reparte" as alloy
+
+node "Prometheus :9090\nmétricas" as prometheus
+node "Tempo :3200\ntrazas" as tempo
+node "Loki :3100\nlogs" as loki
+
+node "Grafana :3000\ntablero y Explore" as grafana
+
+api --> alloy : OTLP\nmétricas · trazas · logs
+keycloak --> alloy : métricas (Alloy las lee)\nlogs de Docker (LOGIN_ERROR)
+alloy --> prometheus : remote write
+alloy --> tempo : OTLP
+alloy --> loki : OTLP y logs
+prometheus --> grafana
+tempo --> grafana
+loki --> grafana
+team --> grafana : correlaciona\nlas 3 señales
+
+note bottom of api
+  Cada petición: contador e histograma por ruta
+  y estado, una traza con sus consultas a
+  PostgreSQL y una línea de log con su trace_id.
+  Cada evento del bus (Observer): contador por tipo.
+end note
+
+@enduml

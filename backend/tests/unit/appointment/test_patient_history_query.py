@@ -3,8 +3,7 @@ from datetime import date, time
 
 import pytest
 
-from app.core.exceptions import ForbiddenError, NotFoundError
-from app.core.security import CurrentUser, Role
+from app.core.exceptions import NotFoundError
 from app.modules.appointment.application.list_appointments import AppointmentWithPatient
 from app.modules.appointment.application.patient_history import PatientHistoryQuery
 from app.modules.appointment.domain.entities import Appointment, ServiceType
@@ -42,37 +41,24 @@ def _item(on_date: date) -> AppointmentWithPatient:
     return AppointmentWithPatient(appointment=appointment, patient=None)
 
 
-def _user(*roles: Role) -> CurrentUser:
-    return CurrentUser(user_id="u1", email="x@piedrazul.com", full_name="Usuario", roles=frozenset(roles))
-
-
 def test_the_history_comes_back_from_the_newest_appointment():
     listing = FakeListing([_item(date(2026, 1, 5)), _item(date(2026, 3, 9)), _item(date(2026, 2, 2))])
     query = PatientHistoryQuery(listing, FakeRegistry({1}))
 
-    result = query.execute(_user(Role.AGENDADOR), patient_id=1)
+    result = query.execute(patient_id=1)
 
     assert [item.appointment.date for item in result] == [date(2026, 3, 9), date(2026, 2, 2), date(2026, 1, 5)]
     assert listing.calls == [1]
 
 
 def test_a_patient_without_appointments_has_an_empty_history():
-    assert PatientHistoryQuery(FakeListing(), FakeRegistry({1})).execute(_user(Role.MEDICO), 1) == []
+    assert PatientHistoryQuery(FakeListing(), FakeRegistry({1})).execute(1) == []
 
 
 def test_an_unknown_patient_is_not_found_and_no_appointments_are_read():
     listing = FakeListing()
 
     with pytest.raises(NotFoundError):
-        PatientHistoryQuery(listing, FakeRegistry(set())).execute(_user(Role.MEDICO), 99)
-
-    assert listing.calls == []
-
-
-def test_a_patient_is_rejected_before_anything_is_read():
-    listing = FakeListing([_item(date(2026, 3, 9))])
-
-    with pytest.raises(ForbiddenError):
-        PatientHistoryQuery(listing, FakeRegistry({1})).execute(_user(Role.PACIENTE), 1)
+        PatientHistoryQuery(listing, FakeRegistry(set())).execute(99)
 
     assert listing.calls == []

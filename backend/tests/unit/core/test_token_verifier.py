@@ -6,9 +6,7 @@ from app.core.exceptions import AuthenticationError
 from app.core.security import CurrentUser, Role, TokenVerifier
 from tests.auth_helpers import TokenFactory
 
-# ---------------------------------------------------------------- TokenVerifier
-
-
+# TokenVerifier
 def test_valid_token_returns_user_with_known_roles(token_factory):
     token = token_factory.token(
         roles=["agendador", "offline_access"], sub="abc", email="ana@piedrazul.com", name="Ana Ruiz"

@@ -1,6 +1,6 @@
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { GroupedBarChart, SerieBarras, pasoDelEje } from './grouped-bar-chart';
+import { COLORES_SERIES, GroupedBarChart, SerieBarras, marcasDelEje } from './grouped-bar-chart';
 
 const MESES = ['Ene', 'Feb', 'Mar'];
 const SERIES: SerieBarras[] = [
@@ -24,69 +24,74 @@ describe('GroupedBarChart', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
-  it('draws one bar per doctor in each month, with the month names on the axis', () => {
+  const barras = (page: HTMLElement) => [...page.querySelectorAll('rect.barra')];
+
+  it('draws one bar per doctor in each month, with the month names below', () => {
     const page = render();
 
-    expect(page.querySelectorAll('rect.barra').length).toBe(6);
-    expect([...page.querySelectorAll('.eje--x')].map((t) => t.textContent!.trim())).toEqual(MESES);
+    expect(barras(page).length).toBe(6);
+    expect([...page.querySelectorAll('.eje')].map((t) => t.textContent!.trim())).toEqual(MESES);
   });
 
-  it('shows the title and a legend with every doctor', () => {
+  it('shows a legend with every doctor', () => {
     const page = render();
 
-    expect(page.querySelector('.grafico__titulo')!.textContent).toContain('Citas 2026');
     expect([...page.querySelectorAll('.leyenda li')].map((li) => li.textContent!.trim())).toEqual([
       'Dra. Laura Muñoz',
       'Dr. Juan Pérez',
     ]);
   });
 
-  it('gives each doctor their own color', () => {
-    const page = render();
-    const colores = [...page.querySelectorAll('rect.barra')].map((r) => r.getAttribute('fill'));
+  it('gives each doctor the colors of the prototype, in order', () => {
+    const colores = barras(render()).map((r) => r.getAttribute('fill'));
 
-    expect(colores[0]).not.toBe(colores[1]);
-    expect(colores[0]).toBe(colores[2]);
+    // Orden: Ene (Laura, Juan), Feb (Laura, Juan), Mar (Laura, Juan).
+    expect(colores.slice(0, 2)).toEqual([COLORES_SERIES[0], COLORES_SERIES[1]]);
+    expect(COLORES_SERIES.slice(0, 3)).toEqual(['#2563eb', '#f97316', '#059669']);
+    expect(colores[2]).toBe(colores[0]);
+  });
+
+  it('shows the title, the axis label and round values on the vertical axis', () => {
+    const page = render();
+
+    expect(page.querySelector('figcaption')!.textContent!.trim()).toBe('Citas 2026');
+    expect(page.querySelector('.etiqueta-eje')!.textContent!.trim()).toBe('Cantidad');
+    expect([...page.querySelectorAll('.valor-eje')].map((t) => t.textContent!.trim())).toEqual([
+      '0',
+      '2',
+      '4',
+    ]);
+    expect(marcasDelEje(12)).toEqual([0, 5, 10, 15]);
+    expect(marcasDelEje(0)).toEqual([0, 1]);
   });
 
   it('scales the bars to the biggest value and leaves a flat bar for zero', () => {
-    const page = render();
-    const altos = [...page.querySelectorAll('rect.barra')].map((r) => Number(r.getAttribute('height')));
+    const altos = barras(render()).map((r) => Number(r.getAttribute('height')));
 
-    // Orden: Ene (Laura, Juan), Feb (Laura, Juan), Mar (Laura, Juan).
-    expect(altos[0]).toBeGreaterThan(altos[1]);
-    expect(altos[2]).toBe(0);
+    expect(altos[0]).toBe(Math.max(...altos));
     expect(altos[0]).toBeGreaterThan(altos[3]);
+    expect(altos[3]).toBeGreaterThan(altos[1]);
+    expect(altos[2]).toBe(0);
   });
 
-  it('describes every bar for the mouse and offers the same data as a table for screen readers', () => {
+  it('describes every bar for the mouse and the whole chart for screen readers', () => {
     const page = render();
 
     expect(page.querySelector('rect.barra title')!.textContent).toBe(
       'Dra. Laura Muñoz · Ene: 4 citas',
     );
-    expect(page.querySelectorAll('table tbody tr').length).toBe(3);
     expect(page.querySelector('svg')!.getAttribute('aria-label')).toBe('Citas 2026');
   });
 
-  it('keeps a readable axis when there are no appointments at all', () => {
-    TestBed.overrideComponent(Anfitrion, { set: { template: '<app-grouped-bar-chart titulo="t" [categorias]="[\'Ene\']" [series]="[]" />' } });
+  it('draws only the months when there are no series', () => {
+    TestBed.overrideComponent(Anfitrion, {
+      set: {
+        template: '<app-grouped-bar-chart titulo="t" [categorias]="[\'Ene\']" [series]="[]" />',
+      },
+    });
     const page = render();
 
-    expect(page.querySelectorAll('rect.barra').length).toBe(0);
-    expect(page.querySelectorAll('.eje--y').length).toBeGreaterThan(1);
-  });
-});
-
-describe('pasoDelEje', () => {
-  it.each([
-    [0, 1],
-    [4, 1],
-    [10, 2],
-    [23, 5],
-    [100, 20],
-    [480, 100],
-  ])('for a maximum of %i the axis steps by %i', (maximo, paso) => {
-    expect(pasoDelEje(maximo)).toBe(paso);
+    expect(barras(page).length).toBe(0);
+    expect(page.querySelectorAll('.eje').length).toBe(1);
   });
 });

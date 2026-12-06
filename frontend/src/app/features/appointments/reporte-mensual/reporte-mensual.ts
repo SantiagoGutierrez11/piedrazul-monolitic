@@ -15,23 +15,14 @@ import {
 import { MonthlyReport } from '../models/appointment.model';
 import { AppointmentService } from '../services/appointment.service';
 
-export type TipoReporte = 'MES_Y_MEDICO' | 'MES';
-
-export const TIPOS_REPORTE: { valor: TipoReporte; etiqueta: string }[] = [
-  { valor: 'MES_Y_MEDICO', etiqueta: 'Por mes y médico' },
-  { valor: 'MES', etiqueta: 'Por mes' },
-];
-
-/** "Ene", "Feb"... para el eje horizontal. */
+/** "Ene", "Feb"... para el eje del gráfico. */
 export const MESES_CORTOS = MESES.map((mes) => mes.charAt(0).toUpperCase() + mes.slice(1, 3));
 
-export function tituloDelReporte(tipo: TipoReporte, anio: number): string {
-  return tipo === 'MES_Y_MEDICO'
-    ? `Cantidad de Citas por Mes y Médico en ${anio}`
-    : `Cantidad de Citas por Mes en ${anio}`;
-}
+/** Tipos de reporte del selector; por ahora el de la Figura 6 del proyecto. */
+export const TIPOS_REPORTE = [{ valor: 'mes-medico', nombre: 'Por mes y médico' }];
 
-// HU: reporte gráfico de cantidad de citas por mes y médico, para el año que se elija (Figura 6).
+// HU E8-HU1: cantidad de citas por mes y médico en el año elegido, con el mes y el médico
+// que más citas tuvieron. El reporte se genera al pulsar "Buscar".
 @Component({
   selector: 'app-reporte-mensual',
   imports: [FormsModule, Alert, EmptyState, PageHeader, StatCard, GroupedBarChart],
@@ -39,20 +30,17 @@ export function tituloDelReporte(tipo: TipoReporte, anio: number): string {
   styleUrl: './reporte-mensual.scss',
 })
 export class ReporteMensual implements OnInit {
+  private readonly citasApi = inject(AppointmentService);
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
-  private readonly citasApi = inject(AppointmentService);
 
-  readonly tipos = TIPOS_REPORTE;
   readonly meses = MESES_CORTOS;
-
-  // Lo que el usuario está eligiendo en los filtros; solo cambia el gráfico al pulsar "Buscar".
-  readonly tipoElegido = signal<TipoReporte>('MES_Y_MEDICO');
+  readonly tipos = TIPOS_REPORTE;
+  readonly tipo = signal(TIPOS_REPORTE[0].valor);
+  /** Año del selector; el reporte cambia solo al pulsar "Buscar". */
   readonly anioElegido = signal(new Date().getFullYear());
-
+  private readonly anioPedido = signal(this.anioElegido());
   readonly reporte = signal<MonthlyReport | null>(null);
-  readonly tipoMostrado = signal<TipoReporte>('MES_Y_MEDICO');
-  readonly cargando = signal(false);
   readonly error = signal('');
 
   readonly anios = computed(() => {
@@ -60,69 +48,48 @@ export class ReporteMensual implements OnInit {
     return anios.includes(this.anioElegido()) ? anios : [this.anioElegido(), ...anios];
   });
 
-  readonly titulo = computed(() => {
-    const reporte = this.reporte();
-    return reporte ? tituloDelReporte(this.tipoMostrado(), reporte.year) : '';
+  readonly series = computed<SerieBarras[]>(() =>
+    (this.reporte()?.doctors ?? []).map((medico) => ({
+      nombre: medico.doctorName,
+      valores: medico.counts,
+    })),
+  );
+
+  /** Mes con más citas; en un empate gana el primero del año. */
+  readonly mesTop = computed(() => {
+    const totales = this.reporte()?.monthTotals ?? [];
+    const maximo = Math.max(0, ...totales);
+    return maximo === 0 ? null : { cantidad: maximo, mes: MESES[totales.indexOf(maximo)] };
   });
 
-  readonly series = computed<SerieBarras[]>(() => {
-    const reporte = this.reporte();
-    if (!reporte) {
-      return [];
-    }
-    return this.tipoMostrado() === 'MES_Y_MEDICO'
-      ? reporte.doctors.map((medico) => ({ nombre: medico.doctorName, valores: medico.counts }))
-      : [{ nombre: 'Todas las citas', valores: reporte.monthTotals }];
-  });
-
-  readonly mesPico = computed(() => {
-    const reporte = this.reporte();
-    if (!reporte || reporte.total === 0) {
-      return null;
-    }
-    const maximo = Math.max(...reporte.monthTotals);
-    const indice = reporte.monthTotals.indexOf(maximo);
-    return { mes: MESES[indice], total: maximo };
-  });
-
-  readonly medicoConMas = computed(() => {
-    const reporte = this.reporte();
-    if (!reporte || reporte.total === 0) {
-      return null;
-    }
-    return reporte.doctors.reduce((mejor, medico) => (medico.total > mejor.total ? medico : mejor));
+  readonly medicoTop = computed(() => {
+    const medicos = this.reporte()?.doctors ?? [];
+    const top = medicos.reduce<(typeof medicos)[number] | null>(
+      (mejor, medico) => (medico.total > (mejor?.total ?? 0) ? medico : mejor),
+      null,
+    );
+    return top ? { cantidad: top.total, nombre: top.doctorName } : null;
   });
 
   ngOnInit(): void {
     this.buscar();
   }
 
-  cambiarTipo(valor: TipoReporte): void {
-    this.tipoElegido.set(valor);
-  }
-
-  cambiarAnio(valor: number | string): void {
-    this.anioElegido.set(Number(valor));
-  }
-
   buscar(): void {
-    this.cargando.set(true);
+    this.anioPedido.set(this.anioElegido());
     this.error.set('');
-    const tipo = this.tipoElegido();
-    this.citasApi.monthlyReport(this.anioElegido()).subscribe({
+    this.citasApi.monthlyReport(this.anioPedido()).subscribe({
       next: (reporte) => {
-        this.reporte.set(reporte);
-        this.tipoMostrado.set(tipo);
-        this.cargando.set(false);
+        // Si ya se pidió otro año, esta respuesta llegó tarde y se descarta.
+        if (reporte.year === this.anioPedido()) {
+          this.reporte.set(reporte);
+        }
       },
-      error: (err) => {
-        this.cargando.set(false);
-        this.error.set(mensajeDeError(err, 'No se pudo generar el reporte.'));
-      },
+      error: (err) => this.error.set(mensajeDeError(err, 'No se pudo generar el reporte.')),
     });
   }
 
   cerrar(): void {
-    void this.router.navigateByUrl(this.auth.homeUrl());
+    this.router.navigateByUrl(this.auth.homeUrl());
   }
 }

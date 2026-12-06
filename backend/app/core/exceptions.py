@@ -1,11 +1,11 @@
-"""Excepciones de dominio comunes y su traducción a respuestas HTTP (equivalente a los *ExceptionHandler de Spring)."""
+"""Excepciones de dominio y su traducción a respuestas HTTP."""
 from fastapi import Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 
 class DomainError(Exception):
-    """Excepción base de dominio. Cada módulo puede extenderla (p. ej. AppointmentConflictError)."""
+    """Regla de negocio incumplida. Las subclases definen el código HTTP de la respuesta."""
 
     def __init__(self, message: str):
         self.message = message

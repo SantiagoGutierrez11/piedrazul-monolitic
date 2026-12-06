@@ -6,7 +6,7 @@ import pytest
 
 from app.core.exceptions import ValidationError
 from app.modules.appointment.application.monthly_report import MonthlyAppointmentsReport
-from app.modules.appointment.infrastructure.repository import MonthlyCount
+from app.modules.appointment.domain.ports import MonthlyCount
 
 NOW = datetime(2026, 3, 11, 7, 0)
 

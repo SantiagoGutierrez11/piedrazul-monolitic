@@ -2,6 +2,8 @@
 from datetime import date, datetime, time
 import pytest
 from app.modules.appointment.domain.entities import AppointmentStatus
+from app.modules.configuration.domain.entities import DoctorScheduleConfiguration
+from app.modules.configuration.infrastructure.repository import ConfigurationRepository
 from tests.scheduling_helpers import CARLOS_ID, CHIRO, GENERAL, PHYSIO, book, create_clinic
 
 EIGHT_SLOTS = ["08:00", "08:30", "09:00", "09:30", "10:00", "10:30", "11:00", "11:30"]
@@ -42,6 +44,24 @@ def test_days_without_service_have_no_slots(clinic, on_date):
     body = _availability(clinic, GENERAL, on_date)
 
     assert body == {"doctorId": GENERAL, "date": on_date, "intervalMinutes": None, "slots": []}
+
+
+def test_sundays_have_no_slots_even_if_a_schedule_was_saved_for_them(clinic, db_session):
+    ConfigurationRepository(db_session).replace_schedule(
+        GENERAL,
+        [
+            DoctorScheduleConfiguration(
+                doctor_id=GENERAL, day_of_week=day, start_time=time(8, 0), end_time=time(12, 0), interval_minutes=30
+            )
+            for day in range(1, 8)
+        ],
+    )
+
+    body = _availability(clinic, GENERAL, "2026-03-15")
+    calendar = clinic.get("/api/v1/medical/availability/calendar", params={"doctor_id": GENERAL}).json()
+
+    assert body["slots"] == []
+    assert "2026-03-15" not in {day["date"] for day in calendar["days"]}
 
 
 def test_calendar_lists_bookable_days_with_free_slots(clinic, db_session):

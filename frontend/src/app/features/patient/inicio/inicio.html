@@ -16,14 +16,14 @@
   </app-page-header>
 
   @if (estado.aviso()) {
-    <app-alert tono="ok">{{ estado.aviso() }}</app-alert>
+    <app-alert tono="ok"><strong>Tu cita fue cancelada.</strong> {{ estado.aviso() }}</app-alert>
   }
   @if (estado.error()) {
     <app-alert tono="error">{{ estado.error() }}</app-alert>
   }
 
   <div class="columnas">
-    <!-- ================= Próxima cita ================= -->
+    <!-- Próxima cita -->
     <section class="card bloque">
       <h2 class="bloque__titulo">Tu próxima cita</h2>
 
@@ -91,7 +91,7 @@
       }
     </section>
 
-    <!-- ================= Historial ================= -->
+    <!-- Historial -->
     <section class="card bloque">
       <h2 class="bloque__titulo">Historial de citas</h2>
       @for (cita of historial(); track cita.appointmentId) {
@@ -127,6 +127,7 @@
     [mensaje]="estado.mensajeCancelacion()"
     textoConfirmar="Sí, cancelar cita"
     textoCancelar="No, conservarla"
+    [minimo]="estado.minimoMotivo"
     [ocupado]="estado.cancelando()"
     (confirmar)="estado.confirmarCancelacion($event)"
     (cancelar)="estado.descartarCancelacion()"

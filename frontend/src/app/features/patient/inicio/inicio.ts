@@ -5,7 +5,7 @@ import { CancelDialog } from '../../../ui/organisms/cancel-dialog/cancel-dialog'
 import { fechaCompleta, fechaLarga, horaAmPm, hoyIso } from '../../../shared/fechas';
 import { SERVICE_LABELS } from '../../appointments/models/appointment.model';
 import { CitaItem } from '../../../ui/organisms/cita-item/cita-item';
-import { CitasDelPaciente } from '../citas-del-paciente';
+import { CitasDelPaciente } from '../citas-del-paciente.store';
 import { Alert } from '../../../ui/atoms/alert/alert';
 import { EmptyState } from '../../../ui/molecules/empty-state/empty-state';
 import { PageHeader } from '../../../ui/molecules/page-header/page-header';
@@ -30,7 +30,7 @@ export class InicioPaciente implements OnInit {
   readonly hoy = fechaCompleta(hoyIso());
 
   readonly nombre = computed(() => this.auth.user()?.fullName.split(' ')[0] ?? '');
-  readonly proxima = computed(() => this.estado.proximas()[0] ?? null);
+  readonly proxima = this.estado.siguiente;
   readonly historial = computed(() => this.estado.historial().slice(0, CITAS_EN_HISTORIAL));
 
   ngOnInit(): void {

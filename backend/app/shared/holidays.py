@@ -1,8 +1,8 @@
 """
 Festivos de Colombia: fijos, trasladables al lunes (Ley Emiliani) y los que dependen de la Pascua.
 
-Lo usan el módulo de citas (no se agenda en festivos) y el de personal médico (no se ofrecen
-franjas en festivos), por eso vive en el núcleo compartido.
+Lo usan el módulo de citas (no se agenda en domingos ni festivos) y el de personal médico (esos
+días no se ofrecen franjas), por eso vive en el núcleo compartido.
 """
 from datetime import date, timedelta
 from functools import lru_cache
@@ -11,6 +11,10 @@ from functools import lru_cache
 class ColombianHolidays:
     def is_holiday(self, day: date) -> bool:
         return day in holidays_for_year(day.year)
+
+    def is_day_off(self, day: date) -> bool:
+        """Domingo o festivo: ese día Piedrazul no atiende."""
+        return day.isoweekday() == 7 or self.is_holiday(day)
 
 
 @lru_cache(maxsize=16)

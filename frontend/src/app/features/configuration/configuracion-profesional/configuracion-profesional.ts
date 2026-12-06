@@ -15,7 +15,8 @@ interface DayOption {
   selected: boolean;
 }
 
-const DAY_LABELS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
+// Los domingos Piedrazul no atiende, por eso no se pueden configurar.
+const DAY_LABELS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
 
 function allDays(): DayOption[] {
   return DAY_LABELS.map((label, index) => ({

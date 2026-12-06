@@ -1,6 +1,6 @@
 # Piedrazul — Monolito Modular
 
-> Sistema de agendamiento de citas médicas · 2026.2, Corte 1
+> Sistema de agendamiento de citas médicas · 2026.2, Corte 3
 
 **Piedrazul** es un sistema de agendamiento de citas médicas desarrollado como proyecto
 académico para Ingeniería de Software 3. Este repositorio contiene la versión
@@ -15,8 +15,10 @@ microservicio independiente.
 ## Tabla de contenidos
 
 - [Ejecutar con Docker](#ejecutar-con-docker)
-- [Dueños por Corte 1](#dueños-por-corte-1)
+- [Monitoreo](#monitoreo)
+- [Integrantes](#integrantes)
 - [Backend (FastAPI)](#backend-fastapi)
+- [Patrones de diseño](#patrones-de-diseño)
 - [Frontend (Angular 22)](#frontend-angular-22-standalone-components)
 - [Decisión de base de datos](#decisión-de-base-de-datos)
 
@@ -76,7 +78,21 @@ inicio de sesión; queda con el rol `paciente` en Keycloak.
 
 ---
 
-## Dueños por Corte 1
+## Monitoreo
+
+El backend envía métricas, trazas y logs por OpenTelemetry a Alloy, que los reparte a
+Prometheus, Tempo y Loki; Grafana los muestra juntos. Es opcional y se levanta aparte:
+
+```bash
+docker compose --profile monitoreo up -d
+```
+
+Grafana queda en http://localhost:3000 (`admin` / `admin`) con el tablero
+"Piedrazul - Monitoreo". El detalle está en [docs/monitoreo/monitoreo.md](docs/monitoreo/monitoreo.md).
+
+---
+
+## Integrantes
 
 | Integrante | HU | Backend | Frontend |
 |---|---|---|---|
@@ -84,9 +100,8 @@ inicio de sesión; queda con el rol `paciente` en Keycloak.
 | Andrea Gómez | Listar citas | `backend/app/modules/appointment/api/routes.py` (`listByDoctorAndDate`) | `frontend/src/app/features/appointments/listar-citas/` |
 | Santiago Gutiérrez | Configuración del sistema | `backend/app/modules/configuration/` (+ apoyo en `medical_staff/`) | `frontend/src/app/features/configuration/` |
 
-**Compartido** (acordar quién lo arranca primero): `backend/app/core/` (config, DB,
-seguridad, event bus) y `frontend/src/app/core/` (interceptor JWT, guards) — las tres
-features dependen de esto para poder probar contra el backend real.
+**Compartido**: `backend/app/core/` (config, base de datos, seguridad, bus de eventos,
+monitoreo) y `frontend/src/app/core/` (sesión, interceptor y guards).
 
 ---
 
@@ -97,13 +112,13 @@ backend/app/
 ├── main.py                 # crea la app y monta el router de cada módulo
 ├── core/                   # transversal: config, database (1 BD, schema por módulo),
 │                           # security (valida los tokens de Keycloak y exige roles),
-│                           # event_bus (in-process, reemplaza RabbitMQ), exceptions
+│                           # exceptions, event_bus (Observer), monitoring y logs
 ├── modules/
-│   ├── appointment/        # dominio ya migrado como referencia: entities, validators/
-│   │                       # (Strategy/Chain), application/scheduling/ (Template Method:
-│   │                       # base + manual + autonomous), infrastructure/repository.py
-│   ├── configuration/      # esqueleto: entities, application/service.py, api/routes.py
-│   ├── medical_staff/      # domain/factory/ (Factory Method: AvailabilityGenerator)
+│   ├── appointment/        # domain/ (entidades, ports.py, validators/, builder/),
+│   │                       # application/ (casos de uso), infrastructure/ (repositorios),
+│   │                       # api/ (routes.py y dependencies.py, que arma los casos de uso)
+│   ├── configuration/      # ventana de agendamiento y horario de cada profesional
+│   ├── medical_staff/      # profesionales y franjas libres (Factory Method)
 │   ├── patient/            # registro de pacientes (crea su cuenta a través de identity)
 │   └── identity/           # inicio de sesión y cuentas de usuario sobre Keycloak
 ```
@@ -118,7 +133,8 @@ python -m app.seed        # crea las tablas y carga datos de ejemplo (opcional)
 uvicorn app.main:app --reload
 ```
 
-`GET http://localhost:8000/health` debe responder `{"status": "ok"}`.
+`GET http://localhost:8000/health` debe responder `{"status": "ok"}`; `/ready` revisa
+además la base de datos.
 La documentación interactiva de la API queda en `http://localhost:8000/docs`.
 
 Por defecto usa **SQLite** (`piedrazul.db`) para poder levantarlo sin instalar nada más.
@@ -200,6 +216,22 @@ defecto `America/Bogota`), aunque el contenedor corra en UTC.
 
 ---
 
+## Patrones de diseño
+
+| Patrón | Dónde | Para qué |
+|---|---|---|
+| Puertos y adaptadores | `appointment/domain/ports.py` y `appointment/api/dependencies.py` | Los casos de uso dependen de interfaces; `dependencies.py` decide qué clase concreta cumple cada una |
+| Repository | `*/infrastructure/repository.py` | Aísla el acceso a la base de datos |
+| Strategy + Chain of Responsibility | `appointment/domain/validators/` y `scheduling/validation_chain.py` | Cada regla del agendamiento es un validador; se ejecutan en orden |
+| Template Method | `appointment/application/scheduling/base.py` | Pasos fijos del agendamiento; lo que pasa después de guardar lo decide la subclase (el autónomo consume la autorización médica) |
+| Builder + Director | `appointment/domain/builder/` | Arma la cita que agenda el paciente |
+| Factory Method | `medical_staff/domain/factory/availability_generator.py` | Crea el generador de franjas libres |
+| Observer | `core/event_bus.py` y `core/monitoring.py` | Los casos de uso publican eventos; el monitoreo los cuenta y los registra |
+| Atomic Design | `frontend/src/app/ui/` | Componentes reutilizables: átomos, moléculas, organismos y plantillas |
+| Interceptor y guards | `frontend/src/app/core/` | Token en cada petición, renovación de sesión y acceso por rol |
+
+---
+
 ## Frontend (Angular 22, standalone components)
 
 ```
@@ -210,7 +242,7 @@ frontend/src/app/
 ├── ui/                      # Atomic Design: lo reutilizable, de lo más pequeño a lo más grande
 │   ├── atoms/               #   alert, status-badge
 │   ├── molecules/           #   form-field, page-header, stat-card, empty-state
-│   ├── organisms/           #   confirm-dialog, cita-item
+│   ├── organisms/           #   confirm-dialog, cancel-dialog, cita-item, grouped-bar-chart
 │   └── templates/           #   shell (barra lateral según el rol), auth-layout (login y registro)
 └── features/                # las páginas: cada pantalla se arma con piezas de ui/
     ├── appointments/
@@ -229,11 +261,9 @@ frontend/src/app/
 
 ### Cómo correrlo
 
-> El workspace se generó con `--skip-install`, falta instalar dependencias.
-
 ```bash
 cd frontend
-npm install
+npm ci
 npm start   # ng serve, http://localhost:4200
 ```
 
@@ -255,6 +285,3 @@ Al iniciar sesión cada usuario llega a su pantalla principal según su rol.
 Una sola instancia **PostgreSQL**, con un schema por módulo (`appointment`,
 `configuration`, `medical_staff`, ...) en vez de una BD física por módulo. Cada módulo
 solo debe tocar su propio schema desde `infrastructure/`.
-
-Los scripts `init-*.sql` en `../Mircoservicios/piedrazul/docker/postgres/` sirven de
-base para los `CREATE TABLE` de cada schema — solo hay que adaptarlos.

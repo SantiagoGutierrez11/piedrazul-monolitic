@@ -7,7 +7,6 @@ hoy. Se incluyen las semanas sin citas para que el reporte muestre también los 
 """
 from dataclasses import dataclass
 from datetime import date, timedelta
-from typing import Protocol
 
 from app.core.exceptions import ForbiddenError, NotFoundError
 from app.core.security import CurrentUser, Role
@@ -15,17 +14,12 @@ from app.modules.appointment.application.list_appointments import (
     AppointmentWithPatient,
     ListAppointments,
 )
+from app.modules.appointment.domain.ports import DoctorLookup
 from app.shared.clock import Clock
 
 DEFAULT_WEEKS = 4
 MAX_WEEKS = 8
 UPCOMING_ROLES = (Role.MEDICO, Role.AGENDADOR, Role.ADMINISTRADOR)
-
-
-class DoctorAccounts(Protocol):
-    """Contrato que el módulo `medical_staff` expone para saber qué profesional es el médico."""
-
-    def find_id_by_user(self, user_id: str) -> int | None: ...
 
 
 @dataclass(frozen=True)
@@ -43,7 +37,7 @@ class UpcomingAppointments:
 
 
 class UpcomingAppointmentsQuery:
-    def __init__(self, listing: ListAppointments, doctors: DoctorAccounts, clock: Clock):
+    def __init__(self, listing: ListAppointments, doctors: DoctorLookup, clock: Clock):
         self._listing = listing
         self._doctors = doctors
         self._clock = clock

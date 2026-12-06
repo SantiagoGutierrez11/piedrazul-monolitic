@@ -6,29 +6,16 @@ los doce meses y a todos los profesionales activos, aunque no tengan citas, para
 no cambie de forma según los datos.
 """
 from dataclasses import dataclass
-from typing import Protocol
 
 from app.core.exceptions import ValidationError
 from app.core.security import Role
-from app.modules.appointment.infrastructure.repository import MonthlyCount
+from app.modules.appointment.domain.ports import AppointmentStore, DoctorLookup
 from app.shared.clock import Clock
 
 MONTHS = 12
 MIN_YEAR = 2000
 MAX_YEAR = 2100
 REPORT_ROLES = (Role.MEDICO, Role.AGENDADOR, Role.ADMINISTRADOR)
-
-
-class MonthlyCounts(Protocol):
-    def count_by_month_and_doctor(self, year: int) -> list[MonthlyCount]: ...
-
-    def years_with_appointments(self) -> list[int]: ...
-
-
-class ActiveDoctors(Protocol):
-    """Contrato que el módulo `medical_staff` expone para listar a los profesionales."""
-
-    def list_active(self) -> list: ...
 
 
 @dataclass(frozen=True)
@@ -58,7 +45,7 @@ class MonthlyReport:
 
 
 class MonthlyAppointmentsReport:
-    def __init__(self, counts: MonthlyCounts, doctors: ActiveDoctors, clock: Clock):
+    def __init__(self, counts: AppointmentStore, doctors: DoctorLookup, clock: Clock):
         self._counts = counts
         self._doctors = doctors
         self._clock = clock

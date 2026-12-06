@@ -97,7 +97,7 @@ export class AppointmentService {
     return this.http.post<Appointment>(`${this.baseUrl}/autonomous`, request);
   }
 
-  /** El paciente cancela su cita dejando la justificación (el backend exige 2 días de anticipación). */
+  /** El paciente cancela su cita dejando la justificación (el backend la acepta antes de la hora de la cita). */
   cancelMine(appointmentId: number, reason: string) {
     return this.http.patch<Appointment>(`${this.baseUrl}/me/${appointmentId}/cancel`, { reason });
   }

@@ -53,9 +53,7 @@ def _rows(content: bytes) -> list[list[str]]:
     return list(csv.reader(io.StringIO(content.decode("utf-8-sig")), delimiter=";"))
 
 
-# ---------------------------------------------------------------- Formato del archivo
-
-
+# Formato del archivo
 def test_filename_has_no_accents_or_spaces():
     assert filename("Dra. Laura Muñoz", ON_DATE) == "citas_dra-laura-munoz_2026-03-09.csv"
 
@@ -91,9 +89,7 @@ def test_cells_that_look_like_formulas_are_neutralised_but_phones_are_not():
     assert rows[1][3] == "+57 310 987 6543"  # un teléfono empieza por "+" y no es una fórmula
 
 
-# ---------------------------------------------------------------- Qué citas van en el archivo
-
-
+# Qué citas van en el archivo
 def test_cancelled_appointments_are_left_out_and_the_rest_are_sorted_by_time():
     listing = [
         _item(time(10, 0)),
@@ -104,9 +100,7 @@ def test_cancelled_appointments_are_left_out_and_the_rest_are_sorted_by_time():
     assert [item.appointment.start_time for item in exportable(listing)] == [time(8, 0), time(10, 0)]
 
 
-# ---------------------------------------------------------------- Quién exporta
-
-
+# Quién exporta
 @pytest.mark.parametrize("role", [Role.AGENDADOR, Role.ADMINISTRADOR])
 def test_scheduler_and_administrator_export_any_agenda(role):
     ensure_can_export(_user(role), doctor_id=2, own_doctor_id=None)
@@ -124,9 +118,7 @@ def test_nobody_else_exports(roles):
         ensure_can_export(_user(*roles), doctor_id=1, own_doctor_id=None)
 
 
-# ---------------------------------------------------------------- Caso de uso con dobles
-
-
+# Caso de uso con dobles
 class FakeListing:
     def __init__(self, items):
         self._items = items

@@ -11,8 +11,6 @@ from app.core.security import Role
 from app.modules.patient.domain.entities import Patient
 from app.modules.patient.infrastructure.repository import PatientRepository
 
-# ---------------------------------------------------------------- Formato de la cédula (2.1)
-
 # Solo dígitos: sin puntos, letras, espacios ni guiones. El registro de pacientes acepta
 # documentos desde 5 caracteres; una cédula colombiana tiene como máximo 10 dígitos.
 MIN_DIGITS = 5
@@ -56,10 +54,7 @@ def full_document(text: str) -> str:
     return document
 
 
-# ---------------------------------------------------------------- Búsqueda (3.1)
-
-# Los mismos roles que consultan el historial de citas (subtarea 2.3, ver
-# appointment/application/patient_history.py): el paciente no busca a otros pacientes.
+# Los mismos roles del historial de citas: el paciente no busca a otros pacientes.
 SEARCH_ROLES = (Role.MEDICO, Role.AGENDADOR, Role.ADMINISTRADOR)
 
 

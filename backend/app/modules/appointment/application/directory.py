@@ -7,11 +7,11 @@ ocupadas, sin leer directamente las tablas del schema `appointment`.
 from collections import defaultdict
 from datetime import date, time
 
-from app.modules.appointment.infrastructure.repository import AppointmentRepository
+from app.modules.appointment.domain.ports import AppointmentStore
 
 
 class AppointmentDirectory:
-    def __init__(self, repository: AppointmentRepository):
+    def __init__(self, repository: AppointmentStore):
         self._repository = repository
 
     def occupied_times(self, doctor_id: int, date_from: date, date_to: date) -> dict[date, set[time]]:

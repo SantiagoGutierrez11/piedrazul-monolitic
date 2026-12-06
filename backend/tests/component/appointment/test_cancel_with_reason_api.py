@@ -1,8 +1,8 @@
 """
-Pruebas de componente de la cancelación de citas: el paciente cancela con dos días de anticipación
-como mínimo y dejando la justificación; el personal cancela sin esa restricción.
+Pruebas de componente de la cancelación de citas: el paciente cancela antes de la hora de su cita
+y dejando la justificación; el personal cancela sin esa restricción.
 
-El reloj de las pruebas está fijo en el lunes 9 de marzo de 2026.
+El reloj de las pruebas está fijo en el lunes 9 de marzo de 2026 a las 7:00.
 """
 from datetime import date, time
 
@@ -34,11 +34,16 @@ def _stored(db_session, appointment):
     return AppointmentRepository(db_session).find_by_id(appointment.appointment_id)
 
 
-# ---------------------------------------------------------------- El paciente cancela
-
-
-def test_patient_cancels_with_two_days_of_notice_and_leaves_the_reason(maria, db_session):
-    appointment = book(db_session, MARIA_ID, GENERAL, IN_TWO_DAYS, time(9, 0))
+# El paciente cancela
+@pytest.mark.parametrize(
+    ("day", "start"),
+    [(TODAY, time(9, 0)), (TOMORROW, time(8, 0)), (IN_TWO_DAYS, time(9, 0))],
+    ids=["hoy-mas-tarde", "manana", "en-dos-dias"],
+)
+def test_patient_cancels_before_the_time_of_the_appointment_and_leaves_the_reason(
+    maria, db_session, day, start
+):
+    appointment = book(db_session, MARIA_ID, GENERAL, day, start)
 
     response = maria.patch(_cancel_url(appointment), json={"reason": REASON})
 
@@ -57,14 +62,18 @@ def test_the_reason_is_saved_without_the_surrounding_spaces(maria, db_session):
     assert response.json()["cancellationReason"] == REASON
 
 
-@pytest.mark.parametrize("day", [TODAY, TOMORROW], ids=["hoy", "manana"])
-def test_patient_cannot_cancel_with_less_than_two_days_of_notice(maria, db_session, day):
-    appointment = book(db_session, MARIA_ID, GENERAL, day, time(9, 0))
+@pytest.mark.parametrize(
+    ("day", "start"),
+    [(TODAY, time(7, 0)), (TODAY, time(6, 0)), (date(2026, 3, 6), time(9, 0))],
+    ids=["justo-a-la-hora", "hora-pasada", "dia-anterior"],
+)
+def test_patient_cannot_cancel_once_the_time_of_the_appointment_arrived(maria, db_session, day, start):
+    appointment = book(db_session, MARIA_ID, GENERAL, day, start)
 
     response = maria.patch(_cancel_url(appointment), json={"reason": REASON})
 
     assert response.status_code == 400
-    assert response.json() == {"message": "Solo puedes cancelar una cita con al menos 2 días de anticipación"}
+    assert response.json() == {"message": "La hora de la cita ya pasó; no se puede cancelar"}
     stored = _stored(db_session, appointment)
     assert (stored.status, stored.cancellation_reason) == (AppointmentStatus.AGENDADA, "")
 
@@ -81,6 +90,16 @@ def test_patient_must_leave_the_reason(maria, db_session, body):
 
     assert response.status_code == 400
     assert response.json() == {"message": "Debes escribir el motivo de la cancelación"}
+    assert _stored(db_session, appointment).status == AppointmentStatus.AGENDADA
+
+
+def test_the_reason_needs_at_least_ten_characters(maria, db_session):
+    appointment = book(db_session, MARIA_ID, GENERAL, IN_TWO_DAYS, time(9, 0))
+
+    response = maria.patch(_cancel_url(appointment), json={"reason": "Viaje"})
+
+    assert response.status_code == 400
+    assert response.json() == {"message": "El motivo de la cancelación debe tener al menos 10 caracteres"}
     assert _stored(db_session, appointment).status == AppointmentStatus.AGENDADA
 
 
@@ -121,9 +140,7 @@ def test_only_a_patient_can_use_the_patient_cancellation(client, db_session, clo
     assert response.status_code == 403
 
 
-# ---------------------------------------------------------------- El personal cancela
-
-
+# El personal cancela
 def test_staff_cancels_without_a_reason_and_without_notice(client, db_session, clock, login_as):
     create_clinic(db_session)
     appointment = book(db_session, MARIA_ID, GENERAL, TODAY, time(9, 0))

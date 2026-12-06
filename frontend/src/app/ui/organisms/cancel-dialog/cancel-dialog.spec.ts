@@ -10,6 +10,7 @@ import { CancelDialog } from './cancel-dialog';
       mensaje="Tu cita quedará cancelada."
       textoConfirmar="Sí, cancelar cita"
       textoCancelar="No, conservarla"
+      [minimo]="10"
       [ocupado]="ocupado()"
       (confirmar)="motivos.push($event)"
       (cancelar)="descartadas = descartadas + 1"
@@ -44,9 +45,12 @@ describe('CancelDialog', () => {
   it('shows the title, the message and an empty required field', () => {
     expect(raiz().querySelector('h2')!.textContent).toContain('¿Cancelar tu cita?');
     expect(raiz().textContent).toContain('Tu cita quedará cancelada.');
-    expect(raiz().textContent).toContain('Motivo de la cancelación');
+    expect(raiz().querySelector('label')!.textContent).toContain(
+      '¿Por qué cancelas la cita? (obligatorio)',
+    );
+    expect(campo().placeholder).toBe('Ejemplo: tengo un viaje ese día');
     expect(campo().value).toBe('');
-    expect(raiz().textContent).toContain('0/255');
+    expect(raiz().textContent).toContain('Mínimo 10 caracteres. Llevas 0.');
   });
 
   it('does not confirm without a reason and shows the error', () => {
@@ -54,8 +58,21 @@ describe('CancelDialog', () => {
     fixture.detectChanges();
 
     expect(fixture.componentInstance.motivos).toEqual([]);
-    expect(raiz().querySelector('.error')!.textContent).toContain('Escribe el motivo de la cancelación.');
+    expect(raiz().querySelector('.error')!.textContent).toContain(
+      'Escribe el motivo de la cancelación (mínimo 10 caracteres).',
+    );
     expect(campo().getAttribute('aria-invalid')).toBe('true');
+    expect(campo().classList).toContain('invalid');
+  });
+
+  it('does not accept a reason shorter than the minimum', () => {
+    escribir('Viaje');
+
+    boton('Sí, cancelar cita').click();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.motivos).toEqual([]);
+    expect(raiz().querySelector('.error')!.textContent).toContain('mínimo 10 caracteres');
   });
 
   it('does not accept a reason made only of spaces', () => {
@@ -74,9 +91,9 @@ describe('CancelDialog', () => {
     expect(fixture.componentInstance.motivos).toEqual(['Tengo un viaje de trabajo']);
   });
 
-  it('counts the characters and limits the reason to 255', () => {
-    escribir('Viaje');
-    expect(raiz().textContent).toContain('5/255');
+  it('counts the characters that will be saved and limits the reason to 255', () => {
+    escribir('  Viaje  ');
+    expect(raiz().textContent).toContain('Llevas 5.');
     expect(campo().getAttribute('maxlength')).toBe('255');
   });
 

@@ -101,8 +101,8 @@ def test_a_booking_travels_through_every_module_and_role_of_the_system(api, logi
 
 def _book_first_free_slot(api: httpx.Client, headers: dict, last_bookable: str, doctor_id: int = 1) -> dict:
     """
-    Reserva el primer horario libre de la Dra. Laura Muñoz desde dentro de tres días: el paciente solo
-    puede cancelar con dos días de anticipación y la prueba cancela la cita al terminar. Un 409 se salta
+    Reserva el primer horario libre de la Dra. Laura Muñoz desde dentro de tres días, para que la cita
+    siga siendo cancelable cuando la prueba la cancela al terminar. Un 409 se salta
     al siguiente: el horario lo tomó otra persona o es el de una cita cancelada (ver el xfail de
     component/appointment/test_rebook_cancelled_slot.py: la base lo sigue ocupando).
     """

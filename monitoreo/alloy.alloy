@@ -1,0 +1,102 @@
+// Alloy recibe todas las señales y las reparte:
+//   métricas -> Prometheus, trazas -> Tempo, logs -> Loki.
+
+// 1. OTLP del backend (métricas, trazas y logs).
+otelcol.receiver.otlp "backend" {
+  grpc {
+    endpoint = "0.0.0.0:4317"
+  }
+
+  http {
+    endpoint = "0.0.0.0:4318"
+  }
+
+  output {
+    metrics = [otelcol.processor.batch.lotes.input]
+    traces  = [otelcol.processor.batch.lotes.input]
+    logs    = [otelcol.processor.batch.lotes.input]
+  }
+}
+
+otelcol.processor.batch "lotes" {
+  output {
+    metrics = [otelcol.exporter.prometheus.metricas.input]
+    traces  = [otelcol.exporter.otlp.tempo.input]
+    logs    = [otelcol.exporter.otlphttp.loki.input]
+  }
+}
+
+otelcol.exporter.prometheus "metricas" {
+  forward_to = [prometheus.remote_write.prometheus.receiver]
+}
+
+otelcol.exporter.otlp "tempo" {
+  client {
+    endpoint = "tempo:4317"
+
+    tls {
+      insecure = true
+    }
+  }
+}
+
+// Loki recibe OTLP directamente; service_name queda como etiqueta y trace_id como metadato.
+otelcol.exporter.otlphttp "loki" {
+  client {
+    endpoint = "http://loki:3100/otlp"
+  }
+}
+
+// 2. Keycloak no envía OTLP: Alloy lee sus métricas cada 15 segundos.
+prometheus.scrape "keycloak" {
+  targets         = [{"__address__" = "keycloak:9000"}]
+  job_name        = "keycloak"
+  scrape_interval = "15s"
+  forward_to      = [prometheus.remote_write.prometheus.receiver]
+}
+
+prometheus.remote_write "prometheus" {
+  endpoint {
+    url = "http://prometheus:9090/api/v1/write"
+  }
+}
+
+// 3. Logs de los demás contenedores (Keycloak, PostgreSQL, frontend...) desde Docker.
+//    Los del backend ya llegan por OTLP, así que se omiten aquí.
+discovery.docker "contenedores" {
+  host = "unix:///var/run/docker.sock"
+
+  // Solo los contenedores de este proyecto, no los demás que corran en la máquina.
+  filter {
+    name   = "label"
+    values = [string.format("com.docker.compose.project=%s", sys.env("PROYECTO"))]
+  }
+}
+
+discovery.relabel "contenedores" {
+  targets = []
+
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+    regex         = "backend"
+    action        = "drop"
+  }
+
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+    target_label  = "service_name"
+  }
+}
+
+loki.source.docker "contenedores" {
+  host          = "unix:///var/run/docker.sock"
+  targets       = discovery.docker.contenedores.targets
+  relabel_rules = discovery.relabel.contenedores.rules
+  forward_to    = [loki.write.loki.receiver]
+}
+
+loki.write "loki" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}
