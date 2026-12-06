@@ -1,5 +1,5 @@
 """Consultas y acciones que alimentan los paneles del médico, el agendador y el administrador."""
-from datetime import date, time
+from datetime import date, datetime, time
 
 from app.core.security import Role
 from app.modules.appointment.domain.entities import AppointmentStatus
@@ -27,6 +27,54 @@ def test_staff_lists_every_appointment_of_a_day(client, db_session, clock, login
         ("10:00:00", "María García"),
     ]
     assert len(only_general) == 1
+
+
+def _link_laura(db_session) -> None:
+    DoctorRepository(db_session).save(
+        Doctor(doctor_id=GENERAL, full_name="Dra. Laura Muñoz", specialty="Medicina General", user_id="kc-laura")
+    )
+
+
+def test_doctor_only_sees_their_own_agenda(client, db_session, clock, login_as):
+    create_clinic(db_session)
+    _link_laura(db_session)
+    book(db_session, MARIA_ID, GENERAL, MONDAY, time(8, 0))
+    book(db_session, CARLOS_ID, PHYSIO, MONDAY, time(9, 0))
+    login_as(Role.MEDICO, user_id="kc-laura")
+
+    day = client.get("/api/v1/appointments/date/2026-03-09").json()
+    own = client.get(f"/api/v1/appointments/doctor/{GENERAL}/date/2026-03-09")
+    other = client.get(f"/api/v1/appointments/doctor/{PHYSIO}/date/2026-03-09")
+
+    assert [item["doctorId"] for item in day] == [GENERAL]
+    assert own.status_code == 200
+    assert other.status_code == 403
+    assert other.json()["message"] == "Solo puedes ver tu propia agenda"
+
+
+def test_scheduler_and_admin_see_any_doctor_agenda(client, db_session, clock, login_as):
+    create_clinic(db_session)
+    book(db_session, CARLOS_ID, PHYSIO, MONDAY, time(9, 0))
+
+    for role in (Role.AGENDADOR, Role.ADMINISTRADOR):
+        login_as(role)
+        body = client.get(f"/api/v1/appointments/doctor/{PHYSIO}/date/2026-03-09").json()
+        assert len(body) == 1
+
+
+def test_pending_appointments_become_missed_one_hour_after_they_end(client, db_session, clock, login_as):
+    create_clinic(db_session)
+    book(db_session, MARIA_ID, GENERAL, MONDAY, time(8, 0))
+    book(db_session, CARLOS_ID, GENERAL, MONDAY, time(10, 0))
+    login_as(Role.AGENDADOR)
+    clock.set(datetime(2026, 3, 9, 9, 40))
+
+    body = client.get("/api/v1/appointments/date/2026-03-09").json()
+
+    assert [(item["startTime"], item["status"]) for item in body] == [
+        ("08:00:00", AppointmentStatus.NO_ASISTIO.value),
+        ("10:00:00", AppointmentStatus.AGENDADA.value),
+    ]
 
 
 def test_patients_cannot_see_the_daily_agenda(client, login_as):
@@ -88,7 +136,7 @@ def test_staff_see_the_patient_id_number_with_each_appointment(client, db_sessio
     patients.save(maria)
     book(db_session, MARIA_ID, GENERAL, MONDAY, time(8, 0))
     book(db_session, CARLOS_ID, GENERAL, MONDAY, time(9, 0))
-    login_as(Role.MEDICO)
+    login_as(Role.ADMINISTRADOR)
 
     body = client.get("/api/v1/appointments/date/2026-03-09").json()
 

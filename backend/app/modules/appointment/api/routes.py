@@ -20,6 +20,7 @@ from app.modules.appointment.api.schemas import (
     UpcomingResponse,
 )
 from app.modules.appointment.application import export_csv, upcoming as upcoming_query
+from app.modules.appointment.application.agenda_scope import doctor_in_scope
 from app.modules.appointment.application.appointment_status import (
     AttendAppointment,
     CancelAppointment,
@@ -36,8 +37,9 @@ from app.modules.appointment.application.scheduling_options import SchedulingOpt
 from app.modules.appointment.application.summary import AppointmentSummaryQuery
 from app.modules.appointment.application.upcoming import UpcomingAppointmentsQuery
 from app.modules.appointment.domain.entities import AppointmentStatus, ServiceType
+from app.modules.appointment.domain.ports import DoctorLookup
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(deps.close_missed_appointments)])
 
 STAFF = (Role.AGENDADOR, Role.MEDICO, Role.ADMINISTRADOR)
 current_patient_user = require_role(Role.PACIENTE)
@@ -46,15 +48,17 @@ current_patient_user = require_role(Role.PACIENTE)
 @router.get(
     "/doctor/{doctor_id}/date/{date}",
     response_model=list[AppointmentResponse],
-    dependencies=[Depends(require_role(*STAFF))],
 )
 def list_by_doctor_and_date(
     doctor_id: int,
     date: date,
     service_type: ServiceType | None = None,
     status: AppointmentStatus | None = None,
+    user: CurrentUser = Depends(require_role(*STAFF)),
     listing: ListAppointments = Depends(deps.get_list_appointments),
+    doctors: DoctorLookup = Depends(deps.get_doctors),
 ):
+    doctor_id = doctor_in_scope(user, doctor_id, doctors)
     result = listing.by_doctor_and_date(doctor_id, date, service_type, status)
     return [AppointmentResponse.from_listing(item) for item in result]
 
@@ -106,14 +110,16 @@ def patient_history(patient_id: int, query: PatientHistoryQuery = Depends(deps.g
 @router.get(
     "/date/{on_date}",
     response_model=list[AppointmentResponse],
-    dependencies=[Depends(require_role(*STAFF))],
 )
 def list_by_date(
     on_date: date,
     doctor_id: int | None = None,
+    user: CurrentUser = Depends(require_role(*STAFF)),
     listing: ListAppointments = Depends(deps.get_list_appointments),
+    doctors: DoctorLookup = Depends(deps.get_doctors),
 ):
-    """Citas de todos los profesionales (o de uno) en una fecha."""
+    """Citas de todos los profesionales (o de uno) en una fecha; el médico solo ve las suyas."""
+    doctor_id = doctor_in_scope(user, doctor_id, doctors)
     return [AppointmentResponse.from_listing(item) for item in listing.by_date(on_date, doctor_id)]
 
 

@@ -68,6 +68,9 @@ def client(db_session):
     # Por defecto se actúa con un usuario que tiene todos los roles; las pruebas de autorización
     # lo cambian con `login_as` o validan tokens reales con `real_tokens`.
     app.dependency_overrides[get_current_user] = lambda: _user(*Role)
+    # Reloj fijo también por defecto: las citas de marzo de 2026 de las pruebas no deben quedar
+    # como no asistidas según la fecha real en que se corran.
+    app.dependency_overrides[get_clock] = lambda: FixedClock(MONDAY_MORNING)
     yield TestClient(app)
     app.dependency_overrides.clear()
 

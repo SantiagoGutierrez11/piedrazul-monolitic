@@ -6,6 +6,7 @@ import { AppointmentService } from '../services/appointment.service';
 import { Appointment, AppointmentStatus, ServiceType } from '../models/appointment.model';
 import { MedicalStaffService } from '../../medical-staff/services/medical-staff.service';
 import { Doctor } from '../../medical-staff/models/doctor.model';
+import { AuthService } from '../../../core/auth/auth.service';
 import { Alert } from '../../../ui/atoms/alert/alert';
 import { StatusBadge } from '../../../ui/atoms/status-badge/status-badge';
 import { EmptyState } from '../../../ui/molecules/empty-state/empty-state';
@@ -46,6 +47,10 @@ function descargar(archivo: Blob, nombre: string): void {
 export class ListarCitas implements OnInit {
   private readonly appointmentService = inject(AppointmentService);
   private readonly medicalStaffService = inject(MedicalStaffService);
+  private readonly auth = inject(AuthService);
+
+  // Agendador y administrador filtran cualquier profesional; el médico solo ve su agenda.
+  readonly soloSuAgenda = !this.auth.hasRole('agendador', 'administrador');
 
   readonly serviceTypes: ServiceType[] = [
     'CONSULTA_GENERAL',
@@ -53,7 +58,13 @@ export class ListarCitas implements OnInit {
     'QUIROPRAXIA',
     'TERAPIA_NEURAL',
   ];
-  readonly statuses: AppointmentStatus[] = ['AGENDADA', 'REAGENDADA', 'ATENDIDA', 'CANCELADA'];
+  readonly statuses: AppointmentStatus[] = [
+    'AGENDADA',
+    'REAGENDADA',
+    'ATENDIDA',
+    'CANCELADA',
+    'NO_ASISTIO',
+  ];
 
   readonly doctors = signal<Doctor[]>([]);
   readonly selectedDoctorId = signal<number | null>(null);
@@ -81,6 +92,16 @@ export class ListarCitas implements OnInit {
   });
 
   ngOnInit(): void {
+    if (this.soloSuAgenda) {
+      this.medicalStaffService.myProfile().subscribe({
+        next: (medico) => {
+          this.doctors.set([medico]);
+          this.selectedDoctorId.set(medico.doctorId);
+        },
+        error: () => this.error.set('No se encontró tu perfil de profesional.'),
+      });
+      return;
+    }
     this.medicalStaffService.listDoctors().subscribe({
       next: (data) => this.doctors.set(data),
       error: () => this.error.set('No se pudo cargar la lista de profesionales.'),

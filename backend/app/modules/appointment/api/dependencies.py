@@ -12,6 +12,7 @@ from app.modules.appointment.application.appointment_status import (
     CancelPatientAppointment,
 )
 from app.modules.appointment.application.export_csv import ExportAgendaCsv
+from app.modules.appointment.application.missed_appointments import CloseMissedAppointments
 from app.modules.appointment.application.list_appointments import ListAppointments
 from app.modules.appointment.application.monthly_report import MonthlyAppointmentsReport
 from app.modules.appointment.application.patient_history import PatientHistoryQuery
@@ -144,3 +145,11 @@ def get_schedule_patient_appointment(
         authorizations=authorizations,
         clock=clock,
     )
+
+
+def close_missed_appointments(
+    appointments: AppointmentRepository = Depends(get_appointments),
+    clock: Clock = Depends(get_clock),
+) -> None:
+    """Antes de responder, las citas vencidas pasan a no asistidas."""
+    CloseMissedAppointments(appointments, clock).execute()

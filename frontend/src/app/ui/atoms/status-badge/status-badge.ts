@@ -1,7 +1,7 @@
 import { Component, computed, input } from '@angular/core';
 
 // Átomo: etiqueta con el estado de una cita. El color depende del estado (agendada, reagendada,
-// atendida, cancelada) y el texto que se muestra lo pone quien lo usa.
+// atendida, cancelada, no asistió) y el texto que se muestra lo pone quien lo usa.
 @Component({
   selector: 'app-status-badge',
   template: '<ng-content />',
@@ -35,6 +35,12 @@ import { Component, computed, input } from '@angular/core';
       color: var(--color-text-muted);
       background: #f1f5f9;
       border-color: #e2e8f0;
+    }
+
+    :host(.badge--no_asistio) {
+      color: var(--color-warning-dark);
+      background: var(--color-warning-soft);
+      border-color: #fde68a;
     }
 
     :host(.badge--cancelada) {

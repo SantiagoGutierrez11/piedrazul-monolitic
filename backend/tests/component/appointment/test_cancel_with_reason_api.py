@@ -64,8 +64,8 @@ def test_the_reason_is_saved_without_the_surrounding_spaces(maria, db_session):
 
 @pytest.mark.parametrize(
     ("day", "start"),
-    [(TODAY, time(7, 0)), (TODAY, time(6, 0)), (date(2026, 3, 6), time(9, 0))],
-    ids=["justo-a-la-hora", "hora-pasada", "dia-anterior"],
+    [(TODAY, time(7, 0)), (TODAY, time(6, 0))],
+    ids=["justo-a-la-hora", "hora-pasada"],
 )
 def test_patient_cannot_cancel_once_the_time_of_the_appointment_arrived(maria, db_session, day, start):
     appointment = book(db_session, MARIA_ID, GENERAL, day, start)
@@ -76,6 +76,16 @@ def test_patient_cannot_cancel_once_the_time_of_the_appointment_arrived(maria, d
     assert response.json() == {"message": "La hora de la cita ya pasó; no se puede cancelar"}
     stored = _stored(db_session, appointment)
     assert (stored.status, stored.cancellation_reason) == (AppointmentStatus.AGENDADA, "")
+
+
+def test_patient_cannot_cancel_an_appointment_they_missed(maria, db_session):
+    appointment = book(db_session, MARIA_ID, GENERAL, date(2026, 3, 6), time(9, 0))
+
+    response = maria.patch(_cancel_url(appointment), json={"reason": REASON})
+
+    assert response.status_code == 409
+    assert response.json() == {"message": "No se puede cancelar una cita a la que el paciente no asistió"}
+    assert _stored(db_session, appointment).status == AppointmentStatus.NO_ASISTIO
 
 
 @pytest.mark.parametrize(

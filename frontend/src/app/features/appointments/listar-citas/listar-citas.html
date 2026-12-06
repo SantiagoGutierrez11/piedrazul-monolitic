@@ -1,9 +1,17 @@
 <div class="listar-citas">
-  <app-page-header
-    ruta="Administración / Listado de Citas"
-    titulo="Listado de Citas"
-    subtitulo="Busca y filtra todas las citas médicas programadas."
-  />
+  @if (soloSuAgenda) {
+    <app-page-header
+      ruta="Mi consulta / Mi agenda"
+      titulo="Mi agenda"
+      subtitulo="Busca y filtra tus citas por fecha, servicio y estado."
+    />
+  } @else {
+    <app-page-header
+      ruta="Administración / Listado de Citas"
+      titulo="Listado de Citas"
+      subtitulo="Busca y filtra todas las citas médicas programadas."
+    />
+  }
 
   <div class="card filtros">
     <div class="filtro filtro--profesional">
@@ -13,9 +21,12 @@
         [class.invalid]="mostrarFaltantes() && !selectedDoctorId()"
         [ngModel]="selectedDoctorId()"
         (ngModelChange)="selectedDoctorId.set($event)"
+        [disabled]="soloSuAgenda"
         name="doctorId"
       >
-        <option [ngValue]="null">Seleccione un profesional...</option>
+        @if (!soloSuAgenda) {
+          <option [ngValue]="null">Seleccione un profesional...</option>
+        }
         @for (doctor of doctors(); track doctor.doctorId) {
           <option [ngValue]="doctor.doctorId">
             {{ doctor.fullName }} — {{ doctor.specialty }}

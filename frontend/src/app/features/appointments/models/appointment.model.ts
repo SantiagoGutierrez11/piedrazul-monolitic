@@ -1,7 +1,7 @@
 // Debe coincidir con el JSON que devuelve backend/app/modules/appointment/api/routes.py.
 
 export type ServiceType = 'CONSULTA_GENERAL' | 'FISIOTERAPIA' | 'QUIROPRAXIA' | 'TERAPIA_NEURAL';
-export type AppointmentStatus = 'AGENDADA' | 'REAGENDADA' | 'ATENDIDA' | 'CANCELADA';
+export type AppointmentStatus = 'AGENDADA' | 'REAGENDADA' | 'ATENDIDA' | 'CANCELADA' | 'NO_ASISTIO';
 
 export const SERVICE_LABELS: Record<ServiceType, string> = {
   CONSULTA_GENERAL: 'Consulta General',
@@ -15,6 +15,7 @@ export const STATUS_LABELS: Record<AppointmentStatus, string> = {
   REAGENDADA: 'Reagendada',
   ATENDIDA: 'Atendida',
   CANCELADA: 'Cancelada',
+  NO_ASISTIO: 'No asistió',
 };
 
 export interface Appointment {

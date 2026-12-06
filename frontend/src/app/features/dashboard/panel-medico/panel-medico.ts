@@ -88,6 +88,12 @@ export class PanelMedico implements OnInit {
       });
   }
 
+  etiqueta(cita: Appointment): string {
+    if (cita.status === 'ATENDIDA') return 'Atendida';
+    if (cita.status === 'NO_ASISTIO') return 'No asistió';
+    return 'Pendiente';
+  }
+
   marcarAtendida(cita: Appointment): void {
     this.atendiendo.set(cita.appointmentId);
     this.citasApi.attend(cita.appointmentId).subscribe({

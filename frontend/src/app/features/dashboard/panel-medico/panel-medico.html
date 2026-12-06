@@ -64,9 +64,18 @@
                 {{ servicios[cita.serviceType] }}
               </small>
             </span>
-            <app-status-badge [estado]="cita.status">{{
-              cita.status === 'ATENDIDA' ? 'Atendida' : 'Pendiente'
-            }}</app-status-badge>
+            <app-status-badge [estado]="cita.status">{{ etiqueta(cita) }}</app-status-badge>
+            @if (cita.status === 'NO_ASISTIO') {
+              <!-- Si el paciente sí vino y se olvidó marcarla, se corrige el mismo día. -->
+              <button
+                type="button"
+                class="secondary timeline__atender"
+                (click)="marcarAtendida(cita)"
+                [disabled]="atendiendo() === cita.appointmentId"
+              >
+                {{ atendiendo() === cita.appointmentId ? 'Guardando...' : 'Marcar atendida' }}
+              </button>
+            }
           } @else {
             <span class="timeline__detalle"><small>Disponible</small></span>
           }
