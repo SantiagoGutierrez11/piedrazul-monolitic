@@ -8,6 +8,9 @@
 @if (error()) {
   <app-alert tono="error">{{ error() }}</app-alert>
 }
+@if (aviso()) {
+  <app-alert tono="ok">{{ aviso() }}</app-alert>
+}
 
 <section class="stats">
   <app-stat-card etiqueta="Pacientes hoy" [valor]="total()" />
@@ -88,3 +91,12 @@
     </ol>
   </section>
 </div>
+
+@if (porAtender(); as cita) {
+  <app-attend-dialog
+    [mensaje]="mensajeAtencion(cita)"
+    [ocupado]="atendiendo() === cita.appointmentId"
+    (confirmar)="atender(cita, $event)"
+    (cancelar)="porAtender.set(null)"
+  />
+}
