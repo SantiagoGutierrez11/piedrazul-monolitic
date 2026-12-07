@@ -514,7 +514,10 @@
         "wrapLogMessage": true,
         "sortOrder": "Descending",
         "enableLogDetails": true,
-        "prettifyLogMessage": false
+        "prettifyLogMessage": false,
+        "showLabels": false,
+        "showCommonLabels": false,
+        "dedupStrategy": "none"
       },
       "id": 10,
       "gridPos": {
@@ -551,7 +554,7 @@
             "type": "loki",
             "uid": "grafanacloud-logs"
           },
-          "expr": "{service_name=\"piedrazul-backend\"} | json | route!=\"\" | line_format \"{{.method}} {{.route}} -> {{.status}} ({{.duration_ms}} ms)\""
+          "expr": "{service_name=\"piedrazul-backend\"} | json | route!=\"\" | route!=\"unmatched\" | line_format \"{{.method}} {{.route}} -> {{.status}} ({{.duration_ms}} ms)\""
         }
       ],
       "options": {
@@ -559,7 +562,10 @@
         "wrapLogMessage": true,
         "sortOrder": "Descending",
         "enableLogDetails": true,
-        "prettifyLogMessage": false
+        "prettifyLogMessage": false,
+        "showLabels": false,
+        "showCommonLabels": false,
+        "dedupStrategy": "none"
       }
     }
   ]
