@@ -75,8 +75,12 @@ export class AppointmentService {
     return this.http.patch<Appointment>(`${this.baseUrl}/${appointmentId}/cancel`, {});
   }
 
-  attend(appointmentId: number) {
-    return this.http.patch<Appointment>(`${this.baseUrl}/${appointmentId}/attend`, {});
+  /** Marca la cita como atendida; si viene un servicio, el médico se lo autoriza al paciente. */
+  attend(appointmentId: number, authorizedServiceType: ServiceType | null = null) {
+    return this.http.patch<Appointment>(
+      `${this.baseUrl}/${appointmentId}/attend`,
+      authorizedServiceType ? { authorizedServiceType } : {},
+    );
   }
 
   listByPatient(patientId: number) {
