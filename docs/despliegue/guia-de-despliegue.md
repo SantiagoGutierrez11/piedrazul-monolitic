@@ -124,8 +124,11 @@ cambia a `piedrazul`. Netlify publica solo cada cambio que entra a `main`.
    `grafanacloud-traces` y el servicio `piedrazul-backend`.
 4. *Share > Share externally > Anyone with the link* da un enlace de solo lectura.
 
-Keycloak no envía sus datos a Grafana Cloud, así que su estado y los inicios de sesión fallidos
-solo se ven en el monitoreo local (`docker compose --profile monitoreo up -d`).
+Keycloak no envía sus datos a Grafana Cloud (en Azure el entorno quedó sin logs), así que en la
+nube los inicios de sesión fallidos se toman de los logs del backend: cada respuesta 401 de
+`/api/v1/auth/login`. Los tableros compartidos por enlace no pueden mostrar datos de Tempo, por eso
+el tablero público muestra las peticiones recientes desde los logs; las trazas completas se ven en
+*Explore > Tempo* entrando a la cuenta.
 
 ### 7. Comprobar
 

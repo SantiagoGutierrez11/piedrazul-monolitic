@@ -494,7 +494,7 @@
     {
       "type": "logs",
       "title": "Inicios de sesión fallidos",
-      "description": "Intentos de inicio de sesión fallidos registrados por Keycloak. En la nube Keycloak corre en Azure y no envía sus logs a Grafana Cloud.",
+      "description": "Intentos de inicio de sesión rechazados (401), tomados de los logs del backend: Keycloak corre en Azure y no envía sus propios datos a Grafana Cloud. No se registra el correo ni la contraseña.",
       "datasource": {
         "type": "loki",
         "uid": "grafanacloud-logs"
@@ -506,7 +506,7 @@
             "type": "loki",
             "uid": "grafanacloud-logs"
           },
-          "expr": "{service_name=\"keycloak\"} |= \"LOGIN_ERROR\""
+          "expr": "{service_name=\"piedrazul-backend\"} | json | route=\"/api/v1/auth/login\" | status=\"401\" | line_format \"Inicio de sesión rechazado: correo o contraseña incorrectos ({{.duration_ms}} ms)\""
         }
       ],
       "options": {
@@ -525,18 +525,18 @@
       },
       "fieldConfig": {
         "defaults": {
-          "noValue": "Keycloak está en Azure: este panel solo tiene datos en el entorno local"
+          "noValue": "Sin intentos fallidos en el periodo"
         }
       }
     },
     {
       "id": 11,
-      "type": "table",
-      "title": "Trazas recientes del backend",
-      "description": "Cada fila es una petición. Al abrirla se ven sus consultas a PostgreSQL y los logs de esa petición.",
+      "type": "logs",
+      "title": "Peticiones recientes del backend",
+      "description": "Las últimas peticiones con su ruta, respuesta y duración, desde los logs. El detalle de cada traza (consultas a PostgreSQL) se ve en Explore > Tempo con la cuenta de Grafana Cloud: los tableros compartidos por enlace no pueden mostrar datos de Tempo.",
       "datasource": {
-        "type": "tempo",
-        "uid": "grafanacloud-traces"
+        "type": "loki",
+        "uid": "grafanacloud-logs"
       },
       "gridPos": {
         "h": 9,
@@ -548,15 +548,19 @@
         {
           "refId": "A",
           "datasource": {
-            "type": "tempo",
-            "uid": "grafanacloud-traces"
+            "type": "loki",
+            "uid": "grafanacloud-logs"
           },
-          "queryType": "traceql",
-          "query": "{resource.service.name=\"piedrazul-backend\" && span.http.route != \"\"}",
-          "limit": 20,
-          "tableType": "traces"
+          "expr": "{service_name=\"piedrazul-backend\"} | json | route!=\"\" | line_format \"{{.method}} {{.route}} -> {{.status}} ({{.duration_ms}} ms)\""
         }
-      ]
+      ],
+      "options": {
+        "showTime": true,
+        "wrapLogMessage": true,
+        "sortOrder": "Descending",
+        "enableLogDetails": true,
+        "prettifyLogMessage": false
+      }
     }
   ]
 }

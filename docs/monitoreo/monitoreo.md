@@ -94,8 +94,10 @@ Prometheus, Tempo y Loki.
 - El tablero es `monitoreo/grafana/nube/piedrazul-grafana-cloud.json` (el local adaptado a las fuentes
   `grafanacloud-prom`, `grafanacloud-logs` y `grafanacloud-traces`) y está publicado como
   [tablero público de solo lectura](https://grandspruce2196.grafana.net/public-dashboards/9550daeac8314b4aa7551db1b8972fbe).
-- Keycloak corre en Azure y no envía datos: el panel "Keycloak" muestra "En Azure" y los inicios de
-  sesión fallidos solo se ven en el monitoreo local.
+- Keycloak corre en Azure y no envía datos: el panel "Keycloak" muestra "En Azure", y "Inicios de
+  sesión fallidos" usa las respuestas 401 de `/api/v1/auth/login` que registra el backend.
+- El enlace público no puede mostrar datos de Tempo, así que en lugar de "Trazas recientes" el tablero
+  de la nube tiene "Peticiones recientes del backend", tomado de los logs.
 - Para explorar trazas y logs (Explore, Drilldown) hay que entrar a la cuenta de Grafana Cloud; el
   enlace público solo muestra el tablero.
 
