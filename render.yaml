@@ -9,7 +9,8 @@ services:
     plan: free
     region: ohio
     healthCheckPath: /health
-    autoDeploy: false
+    # Despliega solo cuando el flujo Calidad de GitHub pasa en main.
+    autoDeployTrigger: checksPass
     envVars:
       - key: PORT
         value: "8000"

@@ -81,7 +81,23 @@ enviar a Alloy sin llenar el log de errores.
 - Los logs no guardan datos personales: ni la cadena de consulta (que puede traer una cédula) ni tokens.
 - `/health` y `/ready` no se miden ni se trazan, porque se consultan cada pocos segundos.
 - Si un suscriptor del bus de eventos falla, la operación que publicó el evento no se deshace.
-- En la nube los puertos 4317/4318 de Alloy no deben quedar abiertos a internet.
+- Si Alloy se llevara a la nube, sus puertos 4317/4318 no deben quedar abiertos a internet.
+
+## En la nube: Grafana Cloud
+
+En el despliegue no hay Alloy, Prometheus, Tempo ni Loki propios: el backend de Render envía las
+mismas señales por OTLP directamente a Grafana Cloud (plan gratuito), que las guarda en sus propios
+Prometheus, Tempo y Loki.
+
+- Se activa con las variables `OTEL_EXPORTER_OTLP_ENDPOINT` y `OTEL_EXPORTER_OTLP_HEADERS` del servicio
+  en Render; el nombre del servicio es `piedrazul-backend`.
+- El tablero es `monitoreo/grafana/nube/piedrazul-grafana-cloud.json` (el local adaptado a las fuentes
+  `grafanacloud-prom`, `grafanacloud-logs` y `grafanacloud-traces`) y está publicado como
+  [tablero público de solo lectura](https://grandspruce2196.grafana.net/public-dashboards/9550daeac8314b4aa7551db1b8972fbe).
+- Keycloak corre en Azure y no envía datos: el panel "Keycloak" muestra "En Azure" y los inicios de
+  sesión fallidos solo se ven en el monitoreo local.
+- Para explorar trazas y logs (Explore, Drilldown) hay que entrar a la cuenta de Grafana Cloud; el
+  enlace público solo muestra el tablero.
 
 ## Prueba rápida
 
