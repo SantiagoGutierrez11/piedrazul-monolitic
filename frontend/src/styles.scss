@@ -141,6 +141,16 @@ input[type='checkbox'] {
   cursor: pointer;
 }
 
+input[type='radio'] {
+  flex-shrink: 0;
+  width: 1.1rem;
+  height: 1.1rem;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--color-primary);
+  cursor: pointer;
+}
+
 button {
   display: inline-flex;
   align-items: center;
