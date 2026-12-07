@@ -133,11 +133,13 @@ describe('PanelMedico', () => {
 
     const peticion = http.expectOne(`${API_BASE_URL}/appointments/2/attend`);
     expect(peticion.request.body).toEqual({ authorizedServiceType: 'QUIROPRAXIA' });
-    peticion.flush(cita(2, '10:00', 'ATENDIDA'));
+    peticion.flush({ ...cita(2, '10:00', 'ATENDIDA'), patientName: null });
     fixture.detectChanges();
 
     expect(pagina.querySelector('app-attend-dialog')).toBeNull();
     expect(pagina.textContent).toContain('quedó autorizado para Quiropraxia');
+    // El nombre del paciente sigue en la agenda aunque la respuesta no lo traiga.
+    expect(pagina.querySelector('.timeline')!.textContent).toContain('Paciente 2');
   });
 
   it('closes the dialog without calling the backend when the doctor goes back', () => {

@@ -113,7 +113,7 @@ export class PanelMedico implements OnInit {
 
   mensajeAtencion(cita: Appointment): string {
     const paciente = cita.patientName ?? 'Paciente #' + cita.patientId;
-    return `${paciente}, ${horaAmPm(cita.startTime)}. Si el paciente necesita un servicio especializado, autorízalo aquí para que pueda agendarlo.`;
+    return `${paciente} (${horaAmPm(cita.startTime)}). Si el paciente necesita un servicio especializado, autorízalo aquí para que pueda agendarlo.`;
   }
 
   atender(cita: Appointment, servicio: ServiceType | null): void {
@@ -123,8 +123,9 @@ export class PanelMedico implements OnInit {
     this.citasApi.attend(cita.appointmentId, servicio).subscribe({
       next: (actualizada) => {
         this.citas.update((citas) =>
+          // La respuesta no trae los datos del paciente: se conservan los que ya se mostraban.
           (citas ?? []).map((c) =>
-            c.appointmentId === actualizada.appointmentId ? actualizada : c,
+            c.appointmentId === actualizada.appointmentId ? { ...c, status: actualizada.status } : c,
           ),
         );
         this.atendiendo.set(null);
